@@ -39,6 +39,7 @@ reliqua monitoring health --json
 reliqua runs list --json
 reliqua runs inspect --json
 reliqua capabilities --json
+reliqua envs list --json
 reliqua skills list --search "tokens" --category observability --json
 reliqua skills show --skill reliquary-run-token-mix
 reliqua skills install --skill reliquary-compute --directory "$HOME/.agents/skills"
@@ -217,6 +218,22 @@ jobctl list --limit 25
 jobctl submit --file request.json --request-key ORIGINAL_UUID --confirm
 jobctl --help
 ```
+
+### Environments
+
+`reliqua envs` reads the environment registry: the subnet's own environments (public, no key) and custom environment versions, which need a workspace key with `orders:write` in `RELIQUARY_ORDERS_KEY` (`GENERATION_API_KEY` is also read) and the custom environments pilot.
+
+```sh
+reliqua envs list --use rl                  # subnet environments, plus public and owned versions with a key
+reliqua envs show --env reliquary_code_v1   # a subnet environment's rows and uses
+export RELIQUARY_ORDERS_KEY=...             # supply through your normal secret mechanism
+reliqua envs submit --file ./my-env --name my-env   # a verifiers v1 package (directory or .tar.gz, at most 50 MiB)
+reliqua envs status --env 'customer:ACCOUNT/my-env@SHA256' --wait
+reliqua envs publish --env 'customer:ACCOUNT/my-env@SHA256' --confirm-public   # final: any account may order it
+reliqua envs listing --env 'customer:ACCOUNT/my-env@SHA256' --unlisted
+```
+
+`submit` uploads the archive once; the same bytes again answer the existing version. At most 3 versions per account qualify at once (`qualification_limit`); the API's refusal code and message are printed as is. A version is ordered by its id (`customer:<account>/<name>@<sha256>`) once `status` says `qualified` with the product in its uses. A public version's license comes from its package (`[tool.reliquary] license`).
 
 ## CPU quickstart
 
