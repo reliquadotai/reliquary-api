@@ -47,7 +47,7 @@ test('native order reads preserve queue position and unknown start, and OpenAI a
   const evaluationOrder = evaluations.example('order');
   for (const [spec, schema, wire, key, parse] of [
     [generation, 'KeyOrderResponse', generationOrder, null, parseGenerationOrderResponse],
-    [evaluations, 'OrderResponse', evaluationOrder, 'evaluation', parseEvaluationOrder],
+    [evaluations, 'Order', evaluationOrder, null, parseEvaluationOrder],
   ]) {
     assert.ok(!Object.hasOwn(parse(wire), 'queue_position'));
     const order = { ...(key ? wire[key] : wire), status: 'queued', status_reason: 'waiting_for_capacity', ...queue };
@@ -75,10 +75,10 @@ test('native order lists retain queue fields and forced-draw verification', () =
   assert.deepEqual(generation.errors('KeyOrdersResponse', orders), []);
   assert.equal(parseGenerationOrders(orders).data[0].queue_position, 1);
 
-  const { refunded_usd: _returned, files: _files, summary: _summary, generation: _generation, ...evaluation } = evaluations.example('order').evaluation;
-  const listed = { evaluations: [{ ...evaluation, mode: 'subnet', status: 'queued', verification: 'draw', ...queue }] };
+  const { refunded_usd: _returned, files: _files, summary: _summary, generation: _generation, ...evaluation } = evaluations.example('order');
+  const listed = { object: 'list', data: [{ ...evaluation, mode: 'subnet', status: 'queued', verification: 'draw', ...queue }], has_more: false, next_cursor: null };
   assert.deepEqual(evaluations.errors('OrdersResponse', listed), []);
-  const parsed = parseEvaluationOrders(listed).evaluations[0];
+  const parsed = parseEvaluationOrders(listed).data[0];
   assert.equal(parsed.queue_position, 1);
   assert.equal(parsed.verification, 'draw');
 });

@@ -635,7 +635,8 @@ function orderDetail(value: unknown, audience: 'browser' | 'key'): BatchOrderDet
   });
   return { ...order, refunded_usd: value['refunded_usd'] as number, deliveries };
 }
-function listPage<T>(value: unknown, parse: (item: unknown) => T, key: (item: T) => string): ListPage<T> {
+/** Validate one v1 list page, parsing each item and refusing duplicate keys. */
+export function parseListPage<T>(value: unknown, parse: (item: unknown) => T, key: (item: T) => string): ListPage<T> {
   if (
     !record(value) ||
     value['object'] !== 'list' ||
@@ -651,7 +652,7 @@ function listPage<T>(value: unknown, parse: (item: unknown) => T, key: (item: T)
   return { object: 'list', data, has_more: value['has_more'], next_cursor: value['next_cursor'] as string | null };
 }
 export function parseBatchOrders(value: unknown): ListPage<BatchOrder> {
-  return listPage(value, parseBatchOrder, (order) => order.id);
+  return parseListPage(value, parseBatchOrder, (order) => order.id);
 }
 export function parseBatchOrderResponse(value: unknown): BatchOrderDetail {
   return parseBatchOrderDetail(value);
@@ -664,7 +665,7 @@ export function parseGenerationOrderDetail(value: unknown): GenerationOrderDetai
   return orderDetail(value, 'key');
 }
 export function parseGenerationOrders(value: unknown): ListPage<GenerationOrder> {
-  return listPage(value, parseGenerationOrder, (order) => order.id);
+  return parseListPage(value, parseGenerationOrder, (order) => order.id);
 }
 export function parseGenerationOrderResponse(value: unknown): GenerationOrderDetail {
   return parseGenerationOrderDetail(value);

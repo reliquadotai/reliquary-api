@@ -49,7 +49,7 @@ JSON Schema handles structural limits. Runtime validators additionally enforce i
 
 | Concern | Generation | Jobs | Evaluations |
 | --- | --- | --- | --- |
-| List | Cursor pages (`limit` 1–100, `next_cursor`) of owned orders | Opaque cursor and `limit` 1–100 for jobs/events | Newest 100 matching owned orders; exact `quote_id` and `client_ref` filters, no cursor |
+| List | Cursor pages (`limit` 1–100, `next_cursor`) of owned orders | Opaque cursor and `limit` 1–100 for jobs/events | Cursor pages (`limit` 1–100, `next_cursor`) of matching owned orders; exact `quote_id` and `client_ref` filters |
 | Mutation identity | Order create retains the reviewed quote and a 16–80 character `Idempotency-Key` | UUIDv4 request key; controls also send the reviewed `X-Resource-Revision` | Create retains the reviewed quote, 16–80 character key and optional `client_ref` |
 | Unknown result | Preserve original request/key and inspect owned state | Preserve original input/key/revision and reconcile events/state | Preserve original quote/key/client reference and reconcile filtered history |
 | Cancellation | May acknowledge before work drains | Revision-controlled CPU pause/resume/cancel | Cooperative, state-specific cancellation; inspect returned state |

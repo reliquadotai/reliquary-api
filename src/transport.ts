@@ -59,9 +59,9 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
     const fileList = !evaluation && method === 'GET' && url.pathname === '/api/v1/files' && url.search === '?purpose=batch';
     const publicRead = url.pathname === (evaluation ? '/api/v1/evaluations/catalog' : '/api/v1/batches/catalog') && method === 'GET';
     const filteredList = evaluation && method === 'GET' && url.pathname === '/api/v1/evaluations' &&
-      [...url.searchParams.keys()].every(k => ['quote_id', 'client_ref'].includes(k)) &&
+      [...url.searchParams.keys()].every(k => ['quote_id', 'client_ref', 'limit', 'cursor'].includes(k)) &&
       [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
-      [...url.searchParams].every(([k, v]) => k === 'quote_id' ? /^[\w-]{1,64}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9._:/+=@-]{0,127}$/.test(v));
+      [...url.searchParams].every(([k, v]) => k === 'quote_id' ? /^[\w-]{1,64}$/.test(v) : k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : k === 'cursor' ? /^[\w.=~-]{1,512}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9._:/+=@-]{0,127}$/.test(v));
     if (!path.startsWith('/api/v1/') || path !== url.pathname + url.search || url.origin !== origin.origin || url.hash || (url.search && !filteredList && !fileList && !batchList) ||
         (!allowed && !publicRead) || !(['GET', 'POST'].includes(method) || (method === 'PUT' && part)) || (part && method !== 'PUT'))
       throw new GenerationApiError('invalid_route');

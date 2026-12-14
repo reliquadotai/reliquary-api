@@ -234,10 +234,9 @@ test('evaluation quotes and orders keep the forced-draw verification', () => {
   valid('evaluations', 'Quote', example('evaluations', 'subnetQuote'));
   invalid('evaluations', 'Quote', { ...example('evaluations', 'subnetQuote'), verification: 'other' });
   const order = example('evaluations', 'order');
-  order.evaluation.verification = 'draw';
+  order.verification = 'draw';
   assert.equal(parseEvaluationOrder(order).verification, 'draw');
-  const evaluation = order.evaluation;
-  valid('evaluations', 'Order', evaluation);
+  valid('evaluations', 'Order', order);
 });
 
 test('catalog environment ids with a colon parse in quotes, orders and summaries', () => {
@@ -249,9 +248,9 @@ test('catalog environment ids with a colon parse in quotes, orders and summaries
   for (const env of ['verifiers:aime25', 'verifiers:mmlu-pro']) assert.equal(parseEvaluationQuoteInput({ ...input, envs: [{ ...input.envs[0], env }] }).envs[0].env, env);
   for (const env of [':aime', 'a/b', 'a b', 'x'.repeat(65)]) assert.throws(() => parseEvaluationQuoteInput({ ...input, envs: [{ ...input.envs[0], env }] }));
   const order = example('evaluations', 'order');
-  const metrics = order.evaluation.summary.envs.test;
-  order.evaluation.envs = [{ env: 'verifiers:aime25', set_id: 'fixed-set', problems: 2, samples: 2 }];
-  order.evaluation.summary.envs = { 'verifiers:aime25': metrics };
+  const metrics = order.summary.envs.test;
+  order.envs = [{ env: 'verifiers:aime25', set_id: 'fixed-set', problems: 2, samples: 2 }];
+  order.summary.envs = { 'verifiers:aime25': metrics };
   assert.ok(parseEvaluationOrder(order).summary.envs['verifiers:aime25']);
   assert.ok(parseEvaluationSummary({ complete: true, envs: { 'verifiers:aime25': metrics }, macro: { 'pass@1': 0.5, 'pass@k': {} } }));
 });

@@ -124,7 +124,7 @@ console.log({ quoteId: quote.id, priceUsd: quote.price_usd, expiresAt: quote.exp
 
 Replace the two identifiers with reviewed catalogue values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`; see the [generation schema examples](contracts/generation.openapi.json).
 
-The client provides `catalog`, `quote`, `create`, `orders`, `detail`, `cancel` and `downloadPath`. Public catalogue reads need no key. An approved account reviews the quote's configuration, price and expiry before explicitly calling `create(quoteId, originalRequestKey)`. Preserve that quote and its 16–80 character `Idempotency-Key` if the result is ambiguous. The transport never retries mutations automatically. Cancellation can remain asynchronous; read the resulting order state.
+The client provides `catalog`, `quote`, `create`, `list`, `detail`, `cancel` and `downloadPath`. Public catalogue reads need no key. An approved account reviews the quote's configuration, price and expiry before explicitly calling `create(quoteId, originalRequestKey)`. Preserve that quote and its 16–80 character `Idempotency-Key` if the result is ambiguous. The transport never retries mutations automatically. Cancellation can remain asynchronous; read the resulting order state.
 
 Browser callers reuse their existing same-origin session transport:
 
@@ -283,11 +283,11 @@ const evaluations = createEvaluationClient(transport.request);
 const catalog = await evaluations.catalog();
 ```
 
-The client provides `quote`, `create`, `orders`, `detail`, `cancel` and
+The client provides `quote`, `create`, `list`, `detail`, `cancel` and
 `downloadPath`, plus bounded file downloads through `transport.download(id,
 name, range)`. It shares the existing safe exchange without allowing generation
-or administrator routes. `orders({quote_id, client_ref})` reconciles exact owned
-receipts before an explicit retry. Mutations are sent once; an ambiguous result
+or administrator routes. `list({quote_id, client_ref, limit, cursor})` returns a cursor page and
+reconciles exact owned receipts before an explicit retry. Mutations are sent once; an ambiguous result
 retains the original quote, key and request. Cancellation is a separate explicit
 action. The [evaluation OpenAPI](contracts/evaluations.openapi.json) describes
 the wire contract and synthetic examples.
