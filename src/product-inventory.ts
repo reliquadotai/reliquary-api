@@ -46,7 +46,16 @@ export type GenerationCatalog = {
    */
   architectures?: string[] | null;
 };
-export type BatchCatalog = GenerationCatalog & { object: 'batch_catalog' };
+/** The v1 Batch catalogue: ordering state and request bounds. Models and environments come from /api/v1/models and /api/v1/environments. */
+export type BatchCatalog = {
+  object: 'batch_catalog';
+  ordering: 'pilot' | 'disabled';
+  any_model_ordering: 'pilot' | 'disabled';
+  architectures: string[] | null;
+  limits: Record<string, Record<string, number>>;
+  sampling_defaults: { temperature: number; top_p: number; top_k: number };
+  output_formats: string[];
+};
 export type ProductInventory = {
   schemaVersion: 1;
   revision: string;
@@ -68,11 +77,34 @@ const unique = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size
 const repo = (v: unknown): v is string =>
   text(v, 194) && /^[\w.-]+\/[\w.-]+$/.test(v) && !v.includes('..');
 
-/** The v1 batch catalogue: the same body, tagged `object: 'batch_catalog'`. */
+/** The v1 batch catalogue body: ordering state, architectures, request limits and defaults. */
 export function parseBatchCatalog(value: unknown): BatchCatalog {
-  if (!record(value) || value['object'] !== 'batch_catalog')
-    throw new Error('The batch catalogue returned an unexpected response.');
-  return { object: 'batch_catalog', ...parseGenerationCatalog(value) };
+  const bad = () => new Error('The batch catalogue returned an unexpected response.');
+  if (!record(value) || value['object'] !== 'batch_catalog') throw bad();
+  const mode = (v: unknown): v is 'pilot' | 'disabled' => v === 'pilot' || v === 'disabled';
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const architectures = value['architectures'];
+  const limits = value['limits'], defaults = value['sampling_defaults'], formats = value['output_formats'];
+  if (
+    !mode(value['ordering']) || !mode(value['any_model_ordering']) ||
+    !(architectures === null || (Array.isArray(architectures) && architectures.length <= 100 &&
+      architectures.every((a: unknown) => typeof a === 'string' && /^[A-Za-z0-9_]{1,200}$/.test(a)) &&
+      new Set(architectures).size === architectures.length)) ||
+    !record(limits) || Object.keys(limits).length > 20 ||
+    !Object.values(limits).every((l) => record(l) && Object.keys(l).length <= 8 && Object.values(l).every(num)) ||
+    !record(defaults) || !num(defaults['temperature']) || !num(defaults['top_p']) || !num(defaults['top_k']) ||
+    !Array.isArray(formats) || formats.length > 10 || !formats.every((f: unknown) => text(f, 40))
+  )
+    throw bad();
+  return {
+    object: 'batch_catalog',
+    ordering: value['ordering'],
+    any_model_ordering: value['any_model_ordering'],
+    architectures: architectures === null ? null : [...(architectures as string[])],
+    limits: limits as BatchCatalog['limits'],
+    sampling_defaults: { temperature: defaults['temperature'], top_p: defaults['top_p'], top_k: defaults['top_k'] },
+    output_formats: [...(formats as string[])],
+  };
 }
 export function parseGenerationCatalog(value: unknown): GenerationCatalog {
   const source = (v: unknown): v is GenerationSource =>

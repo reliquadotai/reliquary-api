@@ -70,9 +70,12 @@ test('production catalogs validate against the contracts and keep architectures'
   invalid('generation', 'GenerationCatalog', { ...live, architectures: ['bad name'] });
   const { architectures: _omitted, ...withoutList } = live;
   invalid('generation', 'GenerationCatalog', withoutList);
-  assert.deepEqual(parseGenerationResponse('catalog', { object: 'batch_catalog', ...live }).architectures, live.architectures);
+  assert.deepEqual(parseGenerationResponse('catalog', live, 'browser').architectures, live.architectures);
   const inventory = parseProductInventory({ schemaVersion: 1, revision: 'r1', fetchedAt: '2026-11-09T00:00:00Z', sources: [], objects: [], generation: live });
   assert.deepEqual(inventory.generation.architectures, live.architectures);
+
+  valid('generation', 'BatchCatalog', example('generation', 'batchCatalog'));
+  assert.equal(parseGenerationResponse('catalog', example('generation', 'batchCatalog')).object, 'batch_catalog');
 
   valid('evaluations', 'Catalog', production.evaluationCatalog);
   const evaluations = parseEvaluationCatalog(production.evaluationCatalog);

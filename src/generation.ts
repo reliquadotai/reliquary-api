@@ -5,7 +5,7 @@ import {
   type BatchOrder, type BatchOrderDetail, type ListPage, type BatchQuote, type BatchQuoteInput,
   type GenerationOrder, type GenerationOrderDetail,
 } from './batch-orders.js';
-import { parseBatchCatalog, parseGenerationCatalog, type GenerationCatalog } from './product-inventory.js';
+import { parseBatchCatalog, parseGenerationCatalog, type BatchCatalog, type GenerationCatalog } from './product-inventory.js';
 
 export type GenerationAudience = 'browser' | 'key';
 export type GenerationOperation = 'catalog' | 'quote' | 'orders' | 'order';
@@ -145,7 +145,7 @@ export function parseGenerationResponse(operation: GenerationOperation, value: u
 }
 export type GenerationJsonTransport = (path: string, init?: RequestInit) => Promise<unknown>;
 type GenerationClient<Order, Orders> = {
-  catalog(signal?: AbortSignal): Promise<GenerationCatalog>;
+  catalog(signal?: AbortSignal): Promise<GenerationCatalog | BatchCatalog>;
   quote(input: BatchQuoteInput, signal?: AbortSignal): Promise<BatchQuote>;
   create(quoteId: string, requestKey: string): Promise<Order>;
   orders(page?: { limit?: number; cursor?: string }, signal?: AbortSignal): Promise<Orders>;

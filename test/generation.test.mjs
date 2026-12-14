@@ -8,7 +8,12 @@ import {
 
 const input = { model: 'example-model', source: 'example-source', prompt_count: 1, samples_per_prompt: 1, max_new_tokens: 32, thinking: false };
 const quote = { ...input, object: 'batch_quote', id: 'quote-a', price_usd: 1, est_tokens: 32, eta_hours: 0.1, expires_at: '2030-01-01T00:00:00Z' };
-const catalog = { object: 'batch_catalog', ordering: 'disabled', any_model_ordering: 'disabled', models: [], envs: [] };
+const catalog = {
+  object: 'batch_catalog', ordering: 'pilot', any_model_ordering: 'disabled', architectures: ['Qwen3ForCausalLM'],
+  limits: { prompt_count: { min: 1, max: 1_000_000 }, samples_per_prompt: { min: 1, max: 64 }, max_new_tokens: { min: 16, max: 131_072, default: 4096 },
+    temperature: { min: 0, max: 2 }, top_p: { min: 0.01, max: 1 }, top_k: { min: 1, max: 1000, disabled: -1 } },
+  sampling_defaults: { temperature: 0.6, top_p: 0.95, top_k: 20 }, output_formats: ['parquet', 'openai_jsonl'],
+};
 const order = { ...input, object: 'batch', id: 'order-a', status: 'delivered', price_usd: 1, cancel_requested: false, status_reason: null, needs_attention: false,
   progress: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:01Z', finished_at: null,
   refunded_usd: 0, deliveries: [{ delivery_id: 'delivery-a', files: [{ name: 'data.jsonl', size: 3, sha256: 'a'.repeat(64), url: '/api/v1/batches/order-a/deliveries/delivery-a/files/data.jsonl' }] }] };
@@ -46,6 +51,9 @@ test('v1 batch paths, list pages and unwrapped objects', () => {
   assert.throws(() => parseBatchQuote({ ...quote, object: undefined }));
   assert.equal(parseBatchCatalog(catalog).object, 'batch_catalog');
   assert.throws(() => parseBatchCatalog({ ...catalog, object: undefined }));
+  assert.deepEqual(parseBatchCatalog(catalog), catalog);
+  assert.throws(() => parseBatchCatalog({ ...catalog, limits: undefined }));
+  assert.throws(() => parseBatchCatalog({ ...catalog, ordering: 'open' }));
 });
 
 test('the transport refuses the retired v1 paths and unknown batch queries', async () => {

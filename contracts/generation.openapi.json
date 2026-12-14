@@ -55,11 +55,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenerationCatalog"
+                  "$ref": "#/components/schemas/BatchCatalog"
                 },
                 "examples": {
                   "catalog": {
-                    "$ref": "#/components/examples/catalog"
+                    "$ref": "#/components/examples/batchCatalog"
                   }
                 }
               }
@@ -5456,6 +5456,93 @@
             "additionalProperties": false
           }
         ]
+      },
+      "BatchCatalog": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "batch_catalog"
+          },
+          "ordering": {
+            "enum": [
+              "pilot",
+              "disabled"
+            ]
+          },
+          "any_model_ordering": {
+            "enum": [
+              "pilot",
+              "disabled"
+            ]
+          },
+          "architectures": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_]{1,200}$"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Model architectures (config.json architectures[0]) that pinned-model, Batch API and evaluation quotes accept; another architecture is refused with 422 architecture_unsupported. null until the platform has first read the list."
+          },
+          "limits": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              },
+              "maxProperties": 8
+            },
+            "description": "Request bounds: prompt_count, samples_per_prompt, max_new_tokens, temperature, top_p, top_k (min, max, default or disabled)."
+          },
+          "sampling_defaults": {
+            "type": "object",
+            "properties": {
+              "temperature": {
+                "type": "number"
+              },
+              "top_p": {
+                "type": "number"
+              },
+              "top_k": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "temperature",
+              "top_p",
+              "top_k"
+            ],
+            "additionalProperties": false
+          },
+          "output_formats": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        },
+        "required": [
+          "object",
+          "ordering",
+          "any_model_ordering",
+          "architectures",
+          "limits",
+          "sampling_defaults",
+          "output_formats"
+        ],
+        "description": "Batch ordering state and request bounds. Models are listed by /api/v1/models and environments by /api/v1/environments."
       }
     },
     "examples": {
@@ -6121,6 +6208,54 @@
                 }
               ]
             }
+          ]
+        }
+      },
+      "batchCatalog": {
+        "summary": "Illustrative catalog",
+        "value": {
+          "object": "batch_catalog",
+          "ordering": "pilot",
+          "any_model_ordering": "disabled",
+          "architectures": [
+            "Qwen3ForCausalLM"
+          ],
+          "limits": {
+            "prompt_count": {
+              "min": 1,
+              "max": 1000000
+            },
+            "samples_per_prompt": {
+              "min": 1,
+              "max": 64
+            },
+            "max_new_tokens": {
+              "min": 16,
+              "max": 131072,
+              "default": 4096
+            },
+            "temperature": {
+              "min": 0,
+              "max": 2
+            },
+            "top_p": {
+              "min": 0.01,
+              "max": 1
+            },
+            "top_k": {
+              "min": 1,
+              "max": 1000,
+              "disabled": -1
+            }
+          },
+          "sampling_defaults": {
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "top_k": 20
+          },
+          "output_formats": [
+            "parquet",
+            "openai_jsonl"
           ]
         }
       }
