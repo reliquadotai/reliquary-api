@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Evaluation orders API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Owned pinned-model evaluation lifecycle. Execution, qualified source support, billing and publication remain independent gates."
   },
   "servers": [
@@ -31,6 +31,7 @@
                   "$ref": "#/components/schemas/Catalog"
                 },
                 "example": {
+                  "object": "evaluation_catalog",
                   "ordering": "pilot",
                   "modes": [
                     "subnet",
@@ -415,7 +416,21 @@
             }
           }
         },
-        "summary": "Quote an exact pinned-model evaluation request"
+        "summary": "Quote an exact pinned-model evaluation request",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional. The same key with the same request replays the first answer for 24 hours; the same key with a different request answers 409 idempotency_key_reused; a malformed key answers 400 invalid_idempotency_key.",
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[\\w-]+$"
+            }
+          }
+        ]
       }
     },
     "/api/v1/evaluations": {
@@ -1728,22 +1743,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "secret": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "warning": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "secret",
-                    "warning"
-                  ],
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/WebhookSecret"
                 }
               }
             }
@@ -1854,7 +1854,21 @@
             }
           }
         },
-        "summary": "Create or rotate an owned webhook secret"
+        "summary": "Create or rotate an owned webhook secret",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional. The same key with the same request replays the first answer for 24 hours; the same key with a different request answers 409 idempotency_key_reused; a malformed key answers 400 invalid_idempotency_key.",
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[\\w-]+$"
+            }
+          }
+        ]
       }
     }
   },
@@ -2416,6 +2430,9 @@
       "Catalog": {
         "type": "object",
         "properties": {
+          "object": {
+            "const": "evaluation_catalog"
+          },
           "ordering": {
             "enum": [
               "pilot",
@@ -2489,6 +2506,7 @@
           }
         },
         "required": [
+          "object",
           "ordering",
           "modes",
           "default_mode",
@@ -3813,6 +3831,28 @@
             "additionalProperties": false
           }
         ]
+      },
+      "WebhookSecret": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "webhook_secret"
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "secret",
+          "warning"
+        ],
+        "additionalProperties": false
       }
     },
     "examples": {
@@ -3922,6 +3962,7 @@
       },
       "catalog": {
         "value": {
+          "object": "evaluation_catalog",
           "ordering": "pilot",
           "modes": [
             "subnet",

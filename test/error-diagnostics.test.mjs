@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { responseDiagnostics } from '../dist/error-diagnostics.js';
-import { createGenerationTransport, createGenerationClient, createEvaluationTransport, createJobsTransport, createJobsClient, GenerationApiError, JobApiError } from '../dist/index.js';
+import { createGenerationTransport, createGenerationClient, createEvaluationTransport, GenerationApiError } from '../dist/index.js';
+import { createJobsTransport, createJobsClient, JobApiError } from '../dist/job-api.js';
 
 const key = '55555555-5555-4555-8555-555555555555';
 const diagnostics = { 'X-Request-ID': 'request-a:123', 'Retry-After': '17' };

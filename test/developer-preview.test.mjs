@@ -118,7 +118,7 @@ test('clean packed installation supports public discovery, preserves skill edits
     const listed = await cli(['skills', 'list', '--json']);
     assert.equal(listed.code, 0, listed.stderr);
     const manifest = JSON.parse(listed.stdout);
-    assert.equal(manifest.version, '0.12.0');
+    assert.equal(manifest.version, '0.14.0');
     assert.equal(manifest.executionEnabled, false);
     assert.deepEqual(manifest.skills, OFFICIAL_SKILLS);
     assert.ok(manifest.skills.some(skill => skill.access === 'approval-required' && !skill.interfaces.includes('cli')));
@@ -136,7 +136,7 @@ test('clean packed installation supports public discovery, preserves skill edits
     assert.equal(instructions.code, 0, instructions.stderr);
     assert.equal(JSON.parse(instructions.stdout).instructions, await readFile(join(temp, 'install/node_modules/@reliquary/api/skills/reliquary-run-token-mix/SKILL.md'), 'utf8'));
     assert.equal((await cli(['skills', 'show', '--skill', 'reliquary-run-token-mix'])).stdout, JSON.parse(instructions.stdout).instructions);
-    const selectedId = 'reliquary-training-start';
+    const selectedId = 'reliquary-evaluation-order';
     const filtered = await cli(['skills', 'list', '--skill', selectedId, '--json']);
     assert.deepEqual(JSON.parse(filtered.stdout).skills.map(skill => skill.id), [selectedId]);
     const selected = join(temp, 'selected');
@@ -159,9 +159,7 @@ test('clean packed installation supports public discovery, preserves skill edits
     await mkdir(unsafe);
     await symlink(directory, join(unsafe, OFFICIAL_SKILLS[0].id));
     assert.equal((await cli(['skills', 'install', '--directory', unsafe])).code, 2);
-    const legacy = await run(process.execPath, [join(temp, 'install/node_modules/.bin/jobctl'), '--help']);
-    assert.equal(legacy.code, 0);
-    assert.match(legacy.stdout, /Usage: jobctl/);
+    await assert.rejects(access(join(temp, 'install/node_modules/.bin/jobctl')), error => error.code === 'ENOENT');
   } finally { await new Promise(resolve => server.close(resolve)); await rm(temp, { recursive: true, force: true }); }
 });
 

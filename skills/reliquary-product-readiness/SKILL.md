@@ -11,7 +11,7 @@ Distinguish service health, database readiness, ordering permission, runtime qua
 
 Preserve unavailable, paused, disabled and unqualified states. Explain the specific returned gate without proposing a bypass or treating a published checkpoint as a customer service.
 
-Public capabilities do not validate an account key. Direct account-specific training questions to training_capabilities; owned CPU questions to jobs_capabilities.
+Public capabilities do not validate an account key. Direct account-specific questions to the batch, evaluation or balance reads.
 
 Expected result: A product-by-product readiness explanation grounded in returned gates.
 
@@ -19,7 +19,7 @@ CLI entry: `reliqua capabilities --json`
 
 ## Interfaces and limits
 
-Supported interfaces: cli, mcp, http. The lightweight `reliqua` CLI 0.12.0 supports public/owned reads and explicitly selected, qualified Affine batch stages. Upload rights and launching require separate explicit flags. Installing instructions does not enable a server capability or authorize execution. Use only an already configured interface and registered tools. If installation is needed, obtain authorization and use https://app.reliqua.ai/docs/agents/cli; do not guess a public npm package.
+Supported interfaces: cli, mcp, http. The lightweight `reliqua` CLI 0.14.0 supports public reads and the environment registry. Uploading and launching require separate explicit approval. Installing instructions does not enable a server capability or authorize execution. Use only an already configured interface and registered tools. If installation is needed, obtain authorization and use https://app.reliqua.ai/docs/agents/cli; do not guess a public npm package.
 
 For MCP call `reliquary_connection` first, then use the task-relevant registered tools: `reliquary_readiness`, `reliquary_catalog`, `reliquary_generation_catalog`, `reliquary_evaluation_catalog`, `reliquary_compute_catalog`. A registered tool is not proof of a valid credential or enabled service. Mutation tools require the configured write setting and upstream scope; do not enable writes automatically.
 

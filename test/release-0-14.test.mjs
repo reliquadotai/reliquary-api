@@ -46,12 +46,12 @@ test('every published example validates against the schema of each operation tha
   }
 });
 
-test('contract versions and package exports describe release 0.12.0', () => {
-  assert.equal(pkg.version, '0.12.0');
-  assert.equal(DEVELOPER_PREVIEW.version, '0.12.0');
-  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.12.0.json');
+test('contract versions and package exports describe release 0.14.0', () => {
+  assert.equal(pkg.version, '0.14.0');
+  assert.equal(DEVELOPER_PREVIEW.version, '0.14.0');
+  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.14.0.json');
   assert.equal(contracts.generation.info.version, '0.4.0');
-  assert.equal(contracts.evaluations.info.version, '0.2.0');
+  assert.equal(contracts.evaluations.info.version, '0.3.0');
   assert.equal(contracts.openai.info.version, '0.1.0');
   assert.equal(pkg.exports['./openai-batch/openapi'], './contracts/openai-batch.openapi.json');
   assert.ok(pkg.files.includes('contracts'));
@@ -77,8 +77,9 @@ test('production catalogs validate against the contracts and keep architectures'
   valid('generation', 'BatchCatalog', example('generation', 'batchCatalog'));
   assert.equal(parseGenerationResponse('catalog', example('generation', 'batchCatalog')).object, 'batch_catalog');
 
-  valid('evaluations', 'Catalog', production.evaluationCatalog);
-  const evaluations = parseEvaluationCatalog(production.evaluationCatalog);
+  const recordedCatalog = { object: 'evaluation_catalog', ...production.evaluationCatalog };
+  valid('evaluations', 'Catalog', recordedCatalog);
+  const evaluations = parseEvaluationCatalog(recordedCatalog);
   assert.ok(evaluations.envs.some(env => env.sets.some(set => set.set_id === 'verifiers-aime25-r0-n30')));
 });
 
@@ -267,8 +268,8 @@ test('the generation client sends the grader and checks it on the returned quote
 });
 
 test('release skills cover evaluations on a file and the discovery questions', async () => {
-  assert.equal(OFFICIAL_SKILLS.length, 45);
-  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.12.0'));
+  assert.equal(OFFICIAL_SKILLS.length, 28);
+  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.14.0'));
   assert.equal(new Set(OFFICIAL_SKILLS.map(skill => skill.docs)).size, OFFICIAL_SKILLS.length);
   const skill = id => OFFICIAL_SKILLS.find(item => item.id === id);
   const file = skill('reliquary-evaluation-file');
@@ -310,10 +311,7 @@ test('release skills cover evaluations on a file and the discovery questions', a
 });
 
 test('workflows whose product is not open yet are marked and say what to use instead', async () => {
-  const closed = ['reliquary-generation-quote', 'reliquary-generation-order',
-    ...['readiness', 'datasets', 'import', 'draft', 'quote', 'start', 'progress', 'artifacts', 'cancel', 'dataset-lifecycle'].map(s => 'reliquary-training-' + s),
-    ...['readiness', 'validate', 'progress', 'report', 'control'].map(s => 'reliquary-cpu-' + s),
-    'reliquary-affine-pilot', 'reliquary-affine-batches'];
+  const closed = ['reliquary-generation-quote', 'reliquary-generation-order'];
   assert.deepEqual(OFFICIAL_SKILLS.filter(skill => skill.state === 'not-yet-available').map(skill => skill.id).sort(), [...closed].sort());
   assert.deepEqual([...SKILL_STATES], ['available', 'qualified-pilot', 'gated', 'not-yet-available']);
   for (const skill of OFFICIAL_SKILLS) {
@@ -337,4 +335,46 @@ test('workflows whose product is not open yet are marked and say what to use ins
     assert.ok(skillProductOpen(OFFICIAL_SKILLS.find(skill => skill.id === id)), id);
   const compute = OFFICIAL_SKILLS.find(skill => skill.id === 'reliquary-compute').guidance.join('\n');
   assert.match(compute, /Managed rentals are not available yet: this workflow compares offers only/);
+});
+
+test('the root module drops jobs and Affine; the jobs subpath keeps the internal fleet surface', async () => {
+  const root = await import('../dist/index.js');
+  for (const name of ['createJobsClient', 'parseAffineBatchRequest', 'parseJobCapabilities', 'parseJob', 'validateJobDatasetBytes'])
+    assert.ok(!(name in root), `${name} left the root module`);
+  const jobs = await import('../dist/job-api.js');
+  for (const name of ['createJobsClient', 'parseJobCapabilities', 'jobUuid', 'parseJobClaim', 'parseJob', 'validateJobDatasetBytes', 'validateJobDatasetContent'])
+    assert.equal(typeof jobs[name], 'function', name);
+  assert.equal(pkg.exports['./jobs'].import, './dist/job-api.js');
+  assert.equal(pkg.exports['./jobs/openapi'], './contracts/jobs.openapi.json');
+  for (const key of ['./affine-pilot', './affine-pilot/openapi', './affine-batches']) assert.ok(!(key in pkg.exports), key);
+  assert.ok(!('jobctl' in pkg.bin));
+});
+
+test('the developer preview names no retired route', () => {
+  const text = JSON.stringify(DEVELOPER_PREVIEW) + JSON.stringify(OFFICIAL_SKILLS);
+  for (const needle of ['/api/v1/training', '/api/v1/jobs', '/api/v1/job-inputs', '/api/v1/dataset-orders', 'generation/catalog'])
+    assert.ok(!text.includes(needle), needle);
+  assert.doesNotMatch(text, /affine/i);
+});
+
+test('the evaluations contract names the object field and the optional idempotency key on quotes and the webhook secret', () => {
+  const spec = contracts.evaluations;
+  valid('evaluations', 'Catalog', example('evaluations', 'catalog'));
+  assert.equal(example('evaluations', 'catalog').object, 'evaluation_catalog');
+  invalid('evaluations', 'Catalog', { ...example('evaluations', 'catalog'), object: 'catalog' });
+  const { object: _object, ...unnamed } = example('evaluations', 'catalog');
+  invalid('evaluations', 'Catalog', unnamed);
+  const secret = { object: 'webhook_secret', secret: 'whsec_' + 'a'.repeat(64), warning: 'Copy this secret now. It cannot be shown again.' };
+  valid('evaluations', 'WebhookSecret', secret);
+  invalid('evaluations', 'WebhookSecret', { ...secret, object: 'secret' });
+  const { object: _o, ...bare } = secret;
+  invalid('evaluations', 'WebhookSecret', bare);
+  assert.equal(spec.paths['/api/v1/evaluations/webhook-secret'].post.responses['201'].content['application/json'].schema.$ref, '#/components/schemas/WebhookSecret');
+  for (const path of ['/api/v1/evaluations/quotes', '/api/v1/evaluations/webhook-secret']) {
+    const key = spec.paths[path].post.parameters.find(p => p.name === 'Idempotency-Key');
+    assert.ok(key && key.in === 'header' && !key.required, path);
+    assert.deepEqual([key.schema.minLength, key.schema.maxLength, key.schema.pattern], [16, 80, '^[\\w-]+$']);
+  }
+  const order = spec.paths['/api/v1/evaluations'].post.parameters.find(p => p.name === 'Idempotency-Key');
+  assert.equal(order.required, true);
 });

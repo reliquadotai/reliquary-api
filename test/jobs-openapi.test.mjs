@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { parseJobResponse, parseJobsPage, parseJobCreateInput, parseJobInputRef, parseDatasetValidationReport, parseJobCapabilities } from '../dist/index.js';
+import { parseJobResponse, parseJobsPage, parseJobCreateInput, parseJobInputRef, parseDatasetValidationReport, parseJobCapabilities } from '../dist/job-api.js';
 
 const spec = JSON.parse(await readFile(new URL('../contracts/jobs.openapi.json', import.meta.url), 'utf8'));
 const resolve = ref => {
