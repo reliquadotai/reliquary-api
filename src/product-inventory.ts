@@ -46,6 +46,7 @@ export type GenerationCatalog = {
    */
   architectures?: string[] | null;
 };
+export type BatchCatalog = GenerationCatalog & { object: 'batch_catalog' };
 export type ProductInventory = {
   schemaVersion: 1;
   revision: string;
@@ -67,6 +68,12 @@ const unique = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size
 const repo = (v: unknown): v is string =>
   text(v, 194) && /^[\w.-]+\/[\w.-]+$/.test(v) && !v.includes('..');
 
+/** The v1 batch catalogue: the same body, tagged `object: 'batch_catalog'`. */
+export function parseBatchCatalog(value: unknown): BatchCatalog {
+  if (!record(value) || value['object'] !== 'batch_catalog')
+    throw new Error('The batch catalogue returned an unexpected response.');
+  return { object: 'batch_catalog', ...parseGenerationCatalog(value) };
+}
 export function parseGenerationCatalog(value: unknown): GenerationCatalog {
   const source = (v: unknown): v is GenerationSource =>
     record(v) &&

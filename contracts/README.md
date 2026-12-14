@@ -30,14 +30,14 @@ The older platform artifact `vendor/api-client-0.2.2.tgz` exposes generation and
 
 | Surface / audience | Routes | Access | Client coverage |
 | --- | --- | --- | --- |
-| Public generation discovery | `GET /api/v1/generation/catalog`, `GET /api/batch/catalog` | No key | `generation.catalog()`; key audience is the default. `architectures` lists the model architectures quotes accept. |
-| Customer generation | `/api/v1/dataset-orders` and its quote, detail, cancel and delivery-file routes | `orders:write`, account/source/dispatch gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
+| Public generation discovery | `GET /api/v1/batches/catalog`, `GET /api/batch/catalog` | No key | `generation.catalog()`; key audience is the default. `architectures` lists the model architectures quotes accept. |
+| Customer generation | `/api/v1/batches` and its quote, detail, cancel and delivery-file routes | `orders:write`, account/source/dispatch gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
 | Browser generation | `/api/batch/quotes`, `/api/batch/orders` and order subroutes | Existing session; mutations retain approved Origin and XSRF | Same client with `{ audience: 'browser' }` and injected session transport. |
 | Customer CPU validation | `/api/v1/jobs`, `/api/v1/job-inputs`, `/api/v1/job-workers` and their subroutes | `resources:read` / `resources:write`, owner isolation and submission gates | `capabilities`, `list`, `detail`, `events`, `create`, `control`, `uploadInput`, `artifact`, `workers`, `enrollWorker`, `revokeWorker`. |
 | Browser jobs | `/api/jobs`, `/api/job-inputs`, `/api/job-workers` and their subroutes | Existing session; native projections require fresh administrator verification | Same jobs client with `{ audience: 'browser' }`; customer CPU controls are described by this OpenAPI. Native controls require the separate operator action-proof flow. |
 | Public evaluation discovery | `GET /api/v1/evaluations/catalog` | No key | `evaluations.catalog()`. |
 | Customer evaluations | `/api/v1/evaluations` and its quote, detail, cancel and file routes | `evaluations:write`, evaluation approval and qualified source/harness gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
-| Customer batch files and evaluations on a file | `/api/v1/files` and its part, complete and content routes; file quotes and orders on `/api/v1/dataset-orders` (optional `grader`) | `orders:write`, account/model/dispatch gates | `createBatchFileClient`, `uploadFile`, `downloadDelivery`; quotes and orders through the generation client. |
+| Customer batch files and evaluations on a file | `/api/v1/files` and its part, complete and content routes; file quotes and orders on `/api/v1/batches` (optional `grader`) | `orders:write`, account/model/dispatch gates | `createBatchFileClient`, `uploadFile`, `downloadDelivery`; quotes and orders through the generation client. |
 | OpenAI-compatible Batch | `/api/openai/v1/files`, `/api/openai/v1/batches` and their subroutes | `orders:write`; OpenAI error shape | HTTP contract only; use the official OpenAI SDK. |
 | Evaluation webhook secret | `POST /api/v1/evaluations/webhook-secret` | `evaluations:write`, owner isolation | HTTP contract only. No client method or bundled-transport route for secret rotation. |
 
@@ -49,7 +49,7 @@ JSON Schema handles structural limits. Runtime validators additionally enforce i
 
 | Concern | Generation | Jobs | Evaluations |
 | --- | --- | --- | --- |
-| List | Newest 100 owned orders; no cursor | Opaque cursor and `limit` 1–100 for jobs/events | Newest 100 matching owned orders; exact `quote_id` and `client_ref` filters, no cursor |
+| List | Cursor pages (`limit` 1–100, `next_cursor`) of owned orders | Opaque cursor and `limit` 1–100 for jobs/events | Newest 100 matching owned orders; exact `quote_id` and `client_ref` filters, no cursor |
 | Mutation identity | Order create retains the reviewed quote and a 16–80 character `Idempotency-Key` | UUIDv4 request key; controls also send the reviewed `X-Resource-Revision` | Create retains the reviewed quote, 16–80 character key and optional `client_ref` |
 | Unknown result | Preserve original request/key and inspect owned state | Preserve original input/key/revision and reconcile events/state | Preserve original quote/key/client reference and reconcile filtered history |
 | Cancellation | May acknowledge before work drains | Revision-controlled CPU pause/resume/cancel | Cooperative, state-specific cancellation; inspect returned state |

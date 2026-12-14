@@ -51,15 +51,18 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
     const files = !evaluation && (/^\/api\/v1\/files(?:\/file-[\w-]{1,80}(?:\/complete|\/content)?)?$/.test(url.pathname) || part);
     const allowed = evaluation
       ? url.pathname !== '/api/v1/evaluations/webhook-secret' && /^\/api\/v1\/evaluations(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/files\/[^/]{1,200})?)?$/.test(url.pathname)
-      : files || /^\/api\/v1\/dataset-orders(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/deliveries\/[\w-]{1,80}\/files\/[^/]{1,200})?)?$/.test(url.pathname);
-    const fileList = !evaluation && method === 'GET' && ((url.pathname === '/api/v1/files' && url.search === '?purpose=batch') ||
-      (url.pathname === '/api/v1/dataset-orders' && url.search === '?include=files'));
-    const publicRead = url.pathname === (evaluation ? '/api/v1/evaluations/catalog' : '/api/v1/generation/catalog') && method === 'GET';
+      : files || /^\/api\/v1\/batches(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/deliveries\/[\w-]{1,80}\/files\/[^/]{1,200})?)?$/.test(url.pathname);
+    const batchList = !evaluation && method === 'GET' && url.pathname === '/api/v1/batches' && url.search !== '' &&
+      [...url.searchParams.keys()].every(k => ['limit', 'cursor'].includes(k)) &&
+      [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
+      [...url.searchParams].every(([k, v]) => k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : /^[\w.=~-]{1,512}$/.test(v));
+    const fileList = !evaluation && method === 'GET' && url.pathname === '/api/v1/files' && url.search === '?purpose=batch';
+    const publicRead = url.pathname === (evaluation ? '/api/v1/evaluations/catalog' : '/api/v1/batches/catalog') && method === 'GET';
     const filteredList = evaluation && method === 'GET' && url.pathname === '/api/v1/evaluations' &&
       [...url.searchParams.keys()].every(k => ['quote_id', 'client_ref'].includes(k)) &&
       [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
       [...url.searchParams].every(([k, v]) => k === 'quote_id' ? /^[\w-]{1,64}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9._:/+=@-]{0,127}$/.test(v));
-    if (!path.startsWith('/api/v1/') || path !== url.pathname + url.search || url.origin !== origin.origin || url.hash || (url.search && !filteredList && !fileList) ||
+    if (!path.startsWith('/api/v1/') || path !== url.pathname + url.search || url.origin !== origin.origin || url.hash || (url.search && !filteredList && !fileList && !batchList) ||
         (!allowed && !publicRead) || !(['GET', 'POST'].includes(method) || (method === 'PUT' && part)) || (part && method !== 'PUT'))
       throw new GenerationApiError('invalid_route');
     if (!publicRead && !key) throw new GenerationApiError('credential_required');

@@ -19,7 +19,7 @@ function resolve(ref) {
 test('OpenAPI baseline, every reference, operation and path parameter stay complete', () => {
   assert.equal(spec.openapi, '3.1.1');
   assert.equal(spec.jsonSchemaDialect, 'https://json-schema.org/draft/2020-12/schema');
-  assert.equal(spec.info.version, '0.3.0');
+  assert.equal(spec.info.version, '0.4.0');
   assert.deepEqual(spec.servers.map(s => s.url), ['https://api.reliqua.ai', 'https://app.reliqua.ai']);
   const walk = value => {
     if (!value || typeof value !== 'object') return;
@@ -29,7 +29,7 @@ test('OpenAPI baseline, every reference, operation and path parameter stay compl
   walk(spec);
   const ids = new Set();
   for (const [path, methods] of Object.entries(spec.paths)) {
-    assert.match(path, /^\/api\/(?:v1\/(?:generation\/catalog|dataset-orders|files)|batch\/(?:catalog|quotes|orders))/);
+    assert.match(path, /^\/api\/(?:v1\/(?:batches|files)|batch\/(?:catalog|quotes|orders))/);
     assert.doesNotMatch(path, /\/(?:internal|admin|auth|custody|payments)(?:\/|$)/);
     for (const [method, operation] of Object.entries(methods)) {
       assert.ok(['get', 'post'].includes(method) || (method === 'put' && path.endsWith('/parts/{part}')));
@@ -60,18 +60,18 @@ test('OpenAPI baseline, every reference, operation and path parameter stay compl
 });
 
 test('route variants preserve success statuses, projection, idempotency and bounded lists', () => {
-  for (const [root, audience] of [['/api/v1/dataset-orders', 'Key'], ['/api/batch/orders', 'Browser']]) {
+  for (const [root, audience] of [['/api/v1/batches', 'Key'], ['/api/batch/orders', 'Browser']]) {
     const orders = spec.paths[root];
     assert.ok(orders.post.responses['200'] && orders.post.responses['201']);
     assert.equal(orders.post.responses['200'].content['application/json'].schema.$ref, `#/components/schemas/${audience}OrderResponse`);
     const created = Object.values(orders.post.responses['201'].content['application/json'].examples)[0];
-    const reserved = resolve(created.$ref).value.order;
+    const reserved = resolve(created.$ref).value;
     assert.equal(reserved.status, 'reserved');
     assert.equal(reserved.finished_at, null);
     assert.deepEqual(reserved.deliveries, []);
     assert.ok(orders.post.parameters.some(p => resolve(p.$ref).name === 'Idempotency-Key'));
-    assert.equal(spec.components.schemas[`${audience}OrdersResponse`].properties.orders.maxItems, 100);
-    assert.ok(!orders.get.parameters?.some(p => (p.$ref ? resolve(p.$ref) : p).name === 'cursor'));
+    assert.equal(spec.components.schemas[`${audience}OrdersResponse`].properties.data.maxItems, 100);
+    assert.deepEqual(orders.get.parameters.map(p => resolve(p.$ref).name), ['limit', 'cursor']);
     assert.ok(spec.paths[`${root}/{orderId}/cancel`].post.responses['202']);
     assert.ok(!spec.paths[`${root}/{orderId}/cancel`].post.responses['202'].content['application/json'].examples);
     const download = spec.paths[`${root}/{orderId}/deliveries/{deliveryId}/files/{fileName}`].get;
@@ -102,7 +102,7 @@ test('published synthetic examples satisfy both shipped runtime audiences', () =
   const browser = parseBatchOrderResponse(example('browserOrder'));
   assert.ok(!Object.hasOwn(key, 'billing'));
   assert.equal(browser.billing.status, 'settled');
-  assert.equal(key.deliveries[0].files[0].url.startsWith('/api/v1/dataset-orders/'), true);
+  assert.equal(key.deliveries[0].files[0].url.startsWith('/api/v1/batches/'), true);
   assert.equal(browser.deliveries[0].files[0].url.startsWith('/api/batch/orders/'), true);
   parseGenerationOrders(example('keyOrders'));
   parseBatchOrders(example('browserOrders'));
@@ -115,22 +115,22 @@ test('published synthetic examples satisfy both shipped runtime audiences', () =
 
 test('runtime checks retain semantic identity, ownership links and finance invariants', () => {
   const money = example('browserOrder');
-  money.order.billing.charged_micro_usd += 1;
+  money.billing.charged_micro_usd += 1;
   assert.throws(() => parseBatchOrderResponse(money));
   const link = example('keyOrder');
-  link.order.deliveries[0].files[0].url = '/api/v1/dataset-orders/other-order/deliveries/example-delivery/files/part-00000.parquet';
+  link.deliveries[0].files[0].url = '/api/v1/batches/other-order/deliveries/example-delivery/files/part-00000.parquet';
   assert.throws(() => parseGenerationOrderResponse(link));
   assert.throws(() => parseGenerationResponse('order', example('keyOrder'), 'key', { id: 'other-order' }));
   const duplicate = example('keyOrders');
-  duplicate.orders.push(duplicate.orders[0]);
+  duplicate.data.push(duplicate.data[0]);
   assert.throws(() => parseGenerationOrders(duplicate));
   const input = example('pinnedQuoteInput');
   input.sampling.temperature = 0;
   assert.throws(() => parseGenerationQuoteInput(input));
   const historical = example('browserCreatedOrder');
-  historical.order.price_usd = 0.000001;
-  historical.order.billing.reserved_micro_usd = 1;
-  historical.order.billing.held_micro_usd = 1;
+  historical.price_usd = 0.000001;
+  historical.billing.reserved_micro_usd = 1;
+  historical.billing.held_micro_usd = 1;
   assert.throws(() => parseBatchOrderResponse(historical));
 });
 
@@ -141,5 +141,5 @@ test('batch file routes publish their contract and examples', () => {
   assert.equal(spec.components.schemas.FileQuoteInput.additionalProperties, false);
   assert.deepEqual(spec.components.schemas.FileQuoteInput.required, ['model', 'revision', 'input_file_id']);
   assert.ok(spec.paths['/api/v1/files/{fileId}/content'].get.responses['206'].headers['Content-Range']);
-  assert.ok(spec.paths['/api/v1/dataset-orders/quotes'].post.responses['201'].content['application/json'].examples.fileQuote);
+  assert.ok(spec.paths['/api/v1/batches/quotes'].post.responses['201'].content['application/json'].examples.fileQuote);
 });

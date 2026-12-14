@@ -1,11 +1,11 @@
 import { responseDiagnostics } from './error-diagnostics.js';
-import { parseProductInventory, parseGenerationCatalog } from './product-inventory.js';
+import { parseProductInventory, parseBatchCatalog } from './product-inventory.js';
 import { GenerationApiError } from './generation.js';
 
 const paths = {
   health: '/api/health', readiness: '/api/ready', inventory: '/api/inventory',
   compute: '/api/compute/catalog', network: '/api/network',
-  generation: '/api/v1/generation/catalog', evaluations: '/api/v1/evaluations/catalog',
+  generation: '/api/v1/batches/catalog', evaluations: '/api/v1/evaluations/catalog',
   monitoringHealth: '/api/monitoring/health', monitoringSnapshot: '/api/monitoring/snapshot',
   runs: '/api/monitoring/runs', run: '/api/monitoring/run',
 } as const;
@@ -74,7 +74,7 @@ export function createPublicClient(options: PublicClientOptions = {}) {
     read: (name: PublicRead, signal?: AbortSignal) => read(name, signal),
     run: (run?: string, signal?: AbortSignal) => read('run', signal, run),
     inventory: async (signal?: AbortSignal) => parseProductInventory(await read('inventory', signal)),
-    generation: async (signal?: AbortSignal) => parseGenerationCatalog(await read('generation', signal)),
+    generation: async (signal?: AbortSignal) => parseBatchCatalog(await read('generation', signal)),
     compute: async (signal?: AbortSignal) => {
       const data = await read('compute', signal);
       if (!Array.isArray(data['offers']) || !Array.isArray(data['sources']) || data['offers'].length > 20_000 ||

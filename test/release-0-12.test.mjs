@@ -50,7 +50,7 @@ test('contract versions and package exports describe release 0.12.0', () => {
   assert.equal(pkg.version, '0.12.0');
   assert.equal(DEVELOPER_PREVIEW.version, '0.12.0');
   assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.12.0.json');
-  assert.equal(contracts.generation.info.version, '0.3.0');
+  assert.equal(contracts.generation.info.version, '0.4.0');
   assert.equal(contracts.evaluations.info.version, '0.2.0');
   assert.equal(contracts.openai.info.version, '0.1.0');
   assert.equal(pkg.exports['./openai-batch/openapi'], './contracts/openai-batch.openapi.json');
@@ -70,7 +70,7 @@ test('production catalogs validate against the contracts and keep architectures'
   invalid('generation', 'GenerationCatalog', { ...live, architectures: ['bad name'] });
   const { architectures: _omitted, ...withoutList } = live;
   invalid('generation', 'GenerationCatalog', withoutList);
-  assert.deepEqual(parseGenerationResponse('catalog', live).architectures, live.architectures);
+  assert.deepEqual(parseGenerationResponse('catalog', { object: 'batch_catalog', ...live }).architectures, live.architectures);
   const inventory = parseProductInventory({ schemaVersion: 1, revision: 'r1', fetchedAt: '2026-11-09T00:00:00Z', sources: [], objects: [], generation: live });
   assert.deepEqual(inventory.generation.architectures, live.architectures);
 
@@ -126,7 +126,9 @@ test('file quotes take an optional grader and keep the production quote fields',
 });
 
 test('file evaluation orders expose order.evaluation as recorded in production', () => {
-  const projection = production.fileEvaluationOrderProjection;
+  // Recorded before the rename: the delivery links name the v1 batches path today.
+  const recorded = production.fileEvaluationOrderProjection;
+  const projection = { ...recorded, deliveries: recorded.deliveries.map(d => ({ ...d, files: d.files.map(f => ({ ...f, url: f.url.replace('/api/v1/dataset-orders/', '/api/v1/batches/') })) })) };
   valid('generation', 'FileEvaluation', projection.evaluation);
   for (const delivery of projection.deliveries) valid('generation', 'KeyDelivery', delivery);
   const evaluation = parseFileEvaluation(projection.evaluation);
@@ -137,14 +139,14 @@ test('file evaluation orders expose order.evaluation as recorded in production',
   // The remaining fields as worker/dataset-any.ts anyOrderPayload writes them for a file order.
   const id = projection.deliveries[0].delivery_id.slice(3);
   const order = {
-    id, model: 'Qwen/Qwen3-8B', revision: REVISION, input_file_id: production.openaiEvaluationFile.id, output_format: 'openai_jsonl',
+    object: 'batch', id, model: 'Qwen/Qwen3-8B', revision: REVISION, input_file_id: production.openaiEvaluationFile.id, output_format: 'openai_jsonl',
     verification: 'draw', seed: 7, gpu_count: 1, prompt_count: 2, samples_per_prompt: 1, max_new_tokens: 64, thinking: false,
     sampling: { temperature: 0.6, top_p: 0.95, top_k: 20, max_tokens: 64, seed: 7, n: 1 }, cancel_requested: false,
     needs_attention: false, progress: null, created_at: '2026-11-09T11:43:31.000Z', updated_at: '2026-11-09T11:55:51.000Z',
     finished_at: '2026-11-09T11:55:51.000Z', purpose: 'eval', ...projection,
   };
-  valid('generation', 'KeyOrderResponse', { order });
-  const parsed = parseGenerationOrderResponse({ order });
+  valid('generation', 'KeyOrderResponse', order);
+  const parsed = parseGenerationOrderResponse(order);
   assert.equal(parsed.purpose, 'eval');
   assert.deepEqual(parsed.evaluation, evaluation);
   assert.equal(parsed.gpu_count, 1);
@@ -167,10 +169,10 @@ test('file evaluation orders expose order.evaluation as recorded in production',
     { ...projection.evaluation, complete: 'yes' },
     { ...projection.evaluation, summary: { ...projection.evaluation.summary, macro: null } },
   ]) assert.throws(() => parseFileEvaluation(broken));
-  assert.throws(() => parseGenerationOrderResponse({ order: { ...order, evaluation: undefined } }));
-  assert.throws(() => parseGenerationOrderResponse({ order: { ...order, purpose: undefined } }));
+  assert.throws(() => parseGenerationOrderResponse({ ...order, evaluation: undefined }));
+  assert.throws(() => parseGenerationOrderResponse({ ...order, purpose: undefined }));
   const { purpose: _purpose, evaluation: _evaluation, ...batchOrder } = order;
-  assert.ok(!Object.hasOwn(parseGenerationOrderResponse({ order: batchOrder }), 'evaluation'));
+  assert.ok(!Object.hasOwn(parseGenerationOrderResponse(batchOrder), 'evaluation'));
 });
 
 test('batch files carry their sha256 once processed and the list names its object', async () => {
@@ -256,7 +258,7 @@ test('the generation client sends the grader and checks it on the returned quote
   const sent = [];
   const client = createGenerationClient(async (path, init) => { sent.push({ path, body: JSON.parse(init.body) }); return example('generation', 'fileEvaluationQuote'); });
   const quote = await client.quote(input);
-  assert.deepEqual(sent, [{ path: '/api/v1/dataset-orders/quotes', body: input }]);
+  assert.deepEqual(sent, [{ path: '/api/v1/batches/quotes', body: input }]);
   assert.equal(quote.grader, 'boxed_math_v1');
   const wrong = createGenerationClient(async () => ({ ...example('generation', 'fileEvaluationQuote'), grader: 'exact_match_v1' }));
   await assert.rejects(wrong.quote(input), /quoted configuration changed/);

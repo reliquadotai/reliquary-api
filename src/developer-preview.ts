@@ -169,7 +169,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       },
       {
         "method": "GET",
-        "path": "/api/v1/generation/catalog"
+        "path": "/api/v1/batches/catalog"
       },
       {
         "method": "GET",
@@ -326,7 +326,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/generation/catalog"
+        "path": "/api/v1/batches/catalog"
       }
     ],
     "mcpTools": [
@@ -364,11 +364,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/generation/catalog"
+        "path": "/api/v1/batches/catalog"
       },
       {
         "method": "POST",
-        "path": "/api/v1/dataset-orders/quotes"
+        "path": "/api/v1/batches/quotes"
       }
     ],
     "mcpTools": [
@@ -407,11 +407,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/generation/catalog"
+        "path": "/api/v1/batches/catalog"
       },
       {
         "method": "POST",
-        "path": "/api/v1/dataset-orders"
+        "path": "/api/v1/batches"
       }
     ],
     "mcpTools": [
@@ -448,11 +448,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders"
+        "path": "/api/v1/batches"
       },
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders/{id}"
+        "path": "/api/v1/batches/{id}"
       }
     ],
     "mcpTools": [
@@ -488,11 +488,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders/{id}"
+        "path": "/api/v1/batches/{id}"
       },
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders/{id}/deliveries/{deliveryId}/files/{fileName}"
+        "path": "/api/v1/batches/{id}/deliveries/{deliveryId}/files/{fileName}"
       }
     ],
     "mcpTools": [
@@ -529,11 +529,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "apiRoutes": [
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders/{id}"
+        "path": "/api/v1/batches/{id}"
       },
       {
         "method": "POST",
-        "path": "/api/v1/dataset-orders/{id}/cancel"
+        "path": "/api/v1/batches/{id}/cancel"
       }
     ],
     "mcpTools": [
@@ -572,7 +572,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       },
       {
         "method": "GET",
-        "path": "/api/v1/generation/catalog"
+        "path": "/api/v1/batches/catalog"
       }
     ],
     "mcpTools": [
@@ -876,7 +876,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       },
       {
         "method": "GET",
-        "path": "/api/v1/dataset-orders/{id}"
+        "path": "/api/v1/batches/{id}"
       },
       {
         "method": "POST",
@@ -1814,7 +1814,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   "apiRoutes": [
     {
       "method": "GET",
-      "path": "/api/v1/generation/catalog"
+      "path": "/api/v1/batches/catalog"
     },
     {
       "method": "POST",
@@ -1834,11 +1834,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     },
     {
       "method": "POST",
-      "path": "/api/v1/dataset-orders/quotes"
+      "path": "/api/v1/batches/quotes"
     },
     {
       "method": "POST",
-      "path": "/api/v1/dataset-orders"
+      "path": "/api/v1/batches"
     }
   ],
   "mcpTools": [
@@ -1881,11 +1881,11 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   "apiRoutes": [
     {
       "method": "GET",
-      "path": "/api/v1/dataset-orders/{id}"
+      "path": "/api/v1/batches/{id}"
     },
     {
       "method": "GET",
-      "path": "/api/v1/dataset-orders/{id}/deliveries/{deliveryId}/files/{fileName}"
+      "path": "/api/v1/batches/{id}/deliveries/{deliveryId}/files/{fileName}"
     }
   ],
   "mcpTools": [
@@ -1922,7 +1922,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   "apiRoutes": [
     {
       "method": "GET",
-      "path": "/api/v1/generation/catalog"
+      "path": "/api/v1/batches/catalog"
     },
     {
       "method": "POST",
@@ -1942,19 +1942,19 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     },
     {
       "method": "POST",
-      "path": "/api/v1/dataset-orders/quotes"
+      "path": "/api/v1/batches/quotes"
     },
     {
       "method": "POST",
-      "path": "/api/v1/dataset-orders"
+      "path": "/api/v1/batches"
     },
     {
       "method": "GET",
-      "path": "/api/v1/dataset-orders/{id}"
+      "path": "/api/v1/batches/{id}"
     },
     {
       "method": "GET",
-      "path": "/api/v1/dataset-orders/{id}/deliveries/{deliveryId}/files/{fileName}"
+      "path": "/api/v1/batches/{id}/deliveries/{deliveryId}/files/{fileName}"
     }
   ],
   "mcpTools": [

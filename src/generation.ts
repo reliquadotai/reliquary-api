@@ -2,10 +2,10 @@ import {
   BATCH_OUTPUT_FORMATS, FILE_GRADERS, isFileQuote, type FileGrader, type BatchOutputFormat, type FileQuoteInput,
   parseBatchOrderResponse, parseBatchOrders, parseBatchQuote,
   parseGenerationOrderResponse, parseGenerationOrders,
-  type BatchOrderDetail, type BatchOrdersResponse, type BatchQuote, type BatchQuoteInput,
-  type GenerationOrderDetail, type GenerationOrdersResponse,
+  type BatchOrder, type BatchOrderDetail, type ListPage, type BatchQuote, type BatchQuoteInput,
+  type GenerationOrder, type GenerationOrderDetail,
 } from './batch-orders.js';
-import { parseGenerationCatalog, type GenerationCatalog } from './product-inventory.js';
+import { parseBatchCatalog, parseGenerationCatalog, type GenerationCatalog } from './product-inventory.js';
 
 export type GenerationAudience = 'browser' | 'key';
 export type GenerationOperation = 'catalog' | 'quote' | 'orders' | 'order';
@@ -83,17 +83,22 @@ export function parseGenerationQuoteInput(value: unknown): BatchQuoteInput {
 }
 
 export function generationRequests(audience: GenerationAudience = 'key') {
-  const root = audience === 'browser' ? '/api/batch/orders' : '/api/v1/dataset-orders';
+  const root = audience === 'browser' ? '/api/batch/orders' : '/api/v1/batches';
   const path = (id: string) => root + '/' + orderId(id);
   return {
-    catalog: (): GenerationRequest => ({ path: audience === 'browser' ? '/api/batch/catalog' : '/api/v1/generation/catalog' }),
+    catalog: (): GenerationRequest => ({ path: audience === 'browser' ? '/api/batch/catalog' : '/api/v1/batches/catalog' }),
     quote: (input: BatchQuoteInput): GenerationRequest => ({ path: audience === 'browser' ? '/api/batch/quotes' : root + '/quotes', method: 'POST', json: parseGenerationQuoteInput(input) }),
     create: (quoteId: string, requestKey: string): GenerationRequest => {
       if (!/^[\w-]{1,64}$/.test(quoteId) || !/^[\w-]{16,80}$/.test(requestKey)) throw new Error('This confirmation could not be verified. Request a new quote.');
       return { path: root, method: 'POST', headers: { 'Idempotency-Key': requestKey }, json: { quote_id: quoteId } };
     },
-    // File orders are listed only to clients that read them (0.7 and later).
-    orders: (): GenerationRequest => ({ path: audience === 'browser' ? root : root + '?include=files' }),
+    orders: (page: { limit?: number; cursor?: string } = {}): GenerationRequest => {
+      const { limit, cursor } = page;
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)) throw new Error('Invalid page size.');
+      if (cursor !== undefined && !/^[\w.=~-]{1,512}$/.test(cursor)) throw new Error('Invalid page cursor.');
+      const query = [limit !== undefined ? `limit=${limit}` : '', cursor !== undefined ? `cursor=${encodeURIComponent(cursor)}` : ''].filter(Boolean).join('&');
+      return { path: query ? `${root}?${query}` : root };
+    },
     detail: (id: string): GenerationRequest => ({ path: path(id) }),
     cancel: (id: string): GenerationRequest => ({ path: path(id) + '/cancel', method: 'POST', json: {} }),
     download: (id: string, delivery: string, name: string, range?: FileRange): GenerationRequest => {
@@ -124,7 +129,7 @@ export function assertGenerationQuoteMatches(quote: BatchQuote, input: BatchQuot
 }
 export function parseGenerationResponse(operation: GenerationOperation, value: unknown, audience: GenerationAudience = 'key', expected: { input?: BatchQuoteInput; id?: string } = {}) {
   switch (operation) {
-    case 'catalog': return parseGenerationCatalog(value);
+    case 'catalog': return audience === 'browser' ? parseGenerationCatalog(value) : parseBatchCatalog(value);
     case 'quote': {
       const quote = parseBatchQuote(value);
       if (expected.input) assertGenerationQuoteMatches(quote, expected.input);
@@ -134,7 +139,7 @@ export function parseGenerationResponse(operation: GenerationOperation, value: u
     case 'order': {
       const order = audience === 'browser' ? parseBatchOrderResponse(value) : parseGenerationOrderResponse(value);
       if (expected.id !== undefined && order.id !== expected.id) throw new Error('The order response did not match this request.');
-      return { order };
+      return order;
     }
   }
 }
@@ -143,13 +148,13 @@ type GenerationClient<Order, Orders> = {
   catalog(signal?: AbortSignal): Promise<GenerationCatalog>;
   quote(input: BatchQuoteInput, signal?: AbortSignal): Promise<BatchQuote>;
   create(quoteId: string, requestKey: string): Promise<Order>;
-  orders(signal?: AbortSignal): Promise<Orders>;
+  orders(page?: { limit?: number; cursor?: string }, signal?: AbortSignal): Promise<Orders>;
   detail(id: string, signal?: AbortSignal): Promise<Order>;
   cancel(id: string): Promise<Order>;
   downloadPath(id: string, deliveryId: string, name: string): string;
 };
-export function createGenerationClient(request: GenerationJsonTransport, options: { audience: 'browser' }): GenerationClient<BatchOrderDetail, BatchOrdersResponse>;
-export function createGenerationClient(request: GenerationJsonTransport, options?: { audience: 'key' }): GenerationClient<GenerationOrderDetail, GenerationOrdersResponse>;
+export function createGenerationClient(request: GenerationJsonTransport, options: { audience: 'browser' }): GenerationClient<BatchOrderDetail, ListPage<BatchOrder>>;
+export function createGenerationClient(request: GenerationJsonTransport, options?: { audience: 'key' }): GenerationClient<GenerationOrderDetail, ListPage<GenerationOrder>>;
 export function createGenerationClient(request: GenerationJsonTransport, options: { audience: GenerationAudience } = { audience: 'key' }) {
   const audience = options.audience;
   const requests = generationRequests(audience);
@@ -175,7 +180,7 @@ export function createGenerationClient(request: GenerationJsonTransport, options
     return order;
   };
   return {
-    catalog: async (signal?: AbortSignal) => parseGenerationCatalog(await call(requests.catalog(), signal)),
+    catalog: async (signal?: AbortSignal) => { const value = await call(requests.catalog(), signal); return audience === 'browser' ? parseGenerationCatalog(value) : parseBatchCatalog(value); },
     quote: async (input: BatchQuoteInput, signal?: AbortSignal) => {
       const quote = parseBatchQuote(await call(requests.quote(input), signal));
       assertGenerationQuoteMatches(quote, input);
@@ -186,8 +191,8 @@ export function createGenerationClient(request: GenerationJsonTransport, options
       try { return parseOrder(value); }
       catch { throw new GenerationApiError('outcome_unknown', undefined, requestKey); }
     },
-    orders: async (signal?: AbortSignal) => {
-      const value = await call(requests.orders(), signal);
+    orders: async (page?: { limit?: number; cursor?: string }, signal?: AbortSignal) => {
+      const value = await call(requests.orders(page), signal);
       return audience === 'browser' ? parseBatchOrders(value) : parseGenerationOrders(value);
     },
     detail: async (id: string, signal?: AbortSignal) => owned(await call(requests.detail(id), signal), id),

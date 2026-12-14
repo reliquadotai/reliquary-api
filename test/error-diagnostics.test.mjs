@@ -6,7 +6,7 @@ import { createGenerationTransport, createGenerationClient, createEvaluationTran
 const key = '55555555-5555-4555-8555-555555555555';
 const diagnostics = { 'X-Request-ID': 'request-a:123', 'Retry-After': '17' };
 const jobs = { name: 'jobs', transport: createJobsTransport, client: createJobsClient, read: '/api/v1/jobs', create: client => client.control('cpu:11111111-1111-4111-8111-111111111111', 'pause', { schema_version: 1, revision: '7', reason: 'Reviewed pause.' }, key), error: JobApiError };
-const generation = { name: 'generation', transport: createGenerationTransport, client: createGenerationClient, read: '/api/v1/dataset-orders', create: client => client.create('quote-a', key), error: GenerationApiError };
+const generation = { name: 'generation', transport: createGenerationTransport, client: createGenerationClient, read: '/api/v1/batches', create: client => client.create('quote-a', key), error: GenerationApiError };
 
 test('response diagnostics accept bounded safe headers and strict HTTP dates', () => {
   const now = Date.UTC(2030, 0, 1);
@@ -54,7 +54,7 @@ for (const surface of [jobs, generation]) {
 }
 
 for (const [name, createTransport, path] of [
-  ['generation', createGenerationTransport, '/api/v1/dataset-orders'],
+  ['generation', createGenerationTransport, '/api/v1/batches'],
   ['evaluation', createEvaluationTransport, '/api/v1/evaluations'],
 ]) {
   test(`${name} direct transport treats a mutation timeout as unknown without retrying`, async () => {

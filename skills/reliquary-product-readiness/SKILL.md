@@ -29,7 +29,7 @@ HTTP routes use https://api.reliqua.ai with the exact methods and paths below. B
 
 - `GET /api/ready`
 - `GET /api/catalog`
-- `GET /api/v1/generation/catalog`
+- `GET /api/v1/batches/catalog`
 - `GET /api/v1/evaluations/catalog`
 - `GET /api/compute/catalog`
 

@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Generation API",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Compatibility baseline for existing customer generation and browser projection routes. Contracts do not guarantee live ordering or elastic capacity. Structural JSON Schema constraints complement runtime checks for exact identity/link resolution, monetary sums, uniqueness by identifier and qualification."
   },
   "servers": [
@@ -31,7 +31,7 @@
     }
   ],
   "paths": {
-    "/api/v1/generation/catalog": {
+    "/api/v1/batches/catalog": {
       "get": {
         "tags": [
           "Customer generation"
@@ -104,7 +104,7 @@
         }
       }
     },
-    "/api/v1/dataset-orders/quotes": {
+    "/api/v1/batches/quotes": {
       "post": {
         "tags": [
           "Customer generation"
@@ -309,13 +309,13 @@
         }
       }
     },
-    "/api/v1/dataset-orders": {
+    "/api/v1/batches": {
       "get": {
         "tags": [
           "Customer generation"
         ],
         "operationId": "keyOrders",
-        "summary": "List the newest 100 owned orders",
+        "summary": "List owned orders, newest first",
         "security": [
           {
             "workspaceKey": []
@@ -323,7 +323,7 @@
         ],
         "x-audience": "workspace-api-key",
         "x-required-api-key-scope": "orders:write",
-        "description": "Newest 100 across both order modes; created_at descending then id descending. No cursor exists.",
+        "description": "Orders across both order modes, created_at descending then id descending, one page at a time. Follow next_cursor while has_more is true.",
         "responses": {
           "200": {
             "description": "Owned order list.",
@@ -401,20 +401,32 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "invalid_limit or invalid_cursor",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "parameters": [
           {
-            "name": "include",
-            "in": "query",
-            "required": false,
-            "description": "`files` lists orders on batch files too (clients before 0.7 cannot read them, so they are left out by default).",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "files"
-              ]
-            }
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
           }
         ]
       },
@@ -646,7 +658,7 @@
         }
       }
     },
-    "/api/v1/dataset-orders/{orderId}": {
+    "/api/v1/batches/{orderId}": {
       "get": {
         "tags": [
           "Customer generation"
@@ -767,7 +779,7 @@
         }
       }
     },
-    "/api/v1/dataset-orders/{orderId}/cancel": {
+    "/api/v1/batches/{orderId}/cancel": {
       "post": {
         "tags": [
           "Customer generation"
@@ -899,7 +911,7 @@
         }
       }
     },
-    "/api/v1/dataset-orders/{orderId}/deliveries/{deliveryId}/files/{fileName}": {
+    "/api/v1/batches/{orderId}/deliveries/{deliveryId}/files/{fileName}": {
       "get": {
         "tags": [
           "Customer generation"
@@ -1393,14 +1405,14 @@
           "Browser generation"
         ],
         "operationId": "browserOrders",
-        "summary": "List the newest 100 owned orders",
+        "summary": "List owned orders, newest first",
         "security": [
           {
             "browserSession": []
           }
         ],
         "x-audience": "browser-session",
-        "description": "Newest 100 across both order modes; created_at descending then id descending. No cursor exists.",
+        "description": "Orders across both order modes, created_at descending then id descending, one page at a time. Follow next_cursor while has_more is true.",
         "responses": {
           "200": {
             "description": "Owned order list.",
@@ -1496,8 +1508,34 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "invalid_limit or invalid_cursor",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -3220,7 +3258,7 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{16,80}$"
         },
-        "description": "Stable key for this account and exact quote. Preserve quote_id and key after ambiguous outcomes. Another quote with the same key returns 409; successful replay returns 200 and new placement 201. No automatic mutation retry."
+        "description": "Stable key for this account and exact quote. Preserve the quote id and key after ambiguous outcomes. Another quote with the same key returns 409; successful replay returns 200 and new placement 201. No automatic mutation retry."
       },
       "Origin": {
         "name": "Origin",
@@ -3277,6 +3315,29 @@
         "required": true,
         "schema": {
           "const": "batch"
+        }
+      },
+      "PageLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 to 100 (default 20).",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "PageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque cursor: only a next_cursor value from the previous page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_.=~-]+$"
         }
       }
     },
@@ -3363,6 +3424,10 @@
       "GenerationCatalog": {
         "type": "object",
         "properties": {
+          "object": {
+            "const": "batch_catalog",
+            "description": "Present on /api/v1/batches/catalog."
+          },
           "ordering": {
             "enum": [
               "pilot",
@@ -3591,6 +3656,9 @@
       "QuoteBase": {
         "type": "object",
         "properties": {
+          "object": {
+            "const": "batch_quote"
+          },
           "model": {
             "type": "string",
             "minLength": 1,
@@ -3614,7 +3682,7 @@
           "thinking": {
             "type": "boolean"
           },
-          "quote_id": {
+          "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
@@ -3640,12 +3708,13 @@
           }
         },
         "required": [
+          "object",
           "model",
           "prompt_count",
           "samples_per_prompt",
           "max_new_tokens",
           "thinking",
-          "quote_id",
+          "id",
           "price_usd",
           "est_tokens",
           "eta_hours",
@@ -3794,7 +3863,7 @@
         "required": [
           "quote_id"
         ],
-        "description": "Confirm the reviewed quote. Extra JSON fields are accepted by the current handler but only quote_id is used."
+        "description": "Confirm the reviewed quote by its id. Extra JSON fields are accepted by the current handler but only quote_id is used."
       },
       "OrderProgress": {
         "type": "object",
@@ -3874,6 +3943,9 @@
       "OrderBase": {
         "type": "object",
         "properties": {
+          "object": {
+            "const": "batch"
+          },
           "model": {
             "type": "string",
             "minLength": 1,
@@ -3978,6 +4050,7 @@
           }
         },
         "required": [
+          "object",
           "model",
           "prompt_count",
           "samples_per_prompt",
@@ -4227,7 +4300,7 @@
           },
           "url": {
             "type": "string",
-            "pattern": "^/api/v1/dataset-orders/[A-Za-z0-9_-]{1,64}/deliveries/[A-Za-z0-9_-]{1,80}/files/.+$",
+            "pattern": "^/api/v1/batches/[A-Za-z0-9_-]{1,64}/deliveries/[A-Za-z0-9_-]{1,80}/files/.+$",
             "description": "Owned relative download route. Runtime validation binds order id, delivery id and percent-encoded filename."
           }
         },
@@ -4290,29 +4363,38 @@
       "KeyOrdersResponse": {
         "type": "object",
         "properties": {
-          "orders": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
             "type": "array",
             "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/KeyOrder"
             }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 512
           }
         },
         "required": [
-          "orders"
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
         ],
-        "description": "Newest 100 owned orders, created_at descending then id descending. No cursor or pagination exists."
+        "description": "One page of owned orders; has_more is true exactly when next_cursor is not null."
       },
       "KeyOrderResponse": {
-        "type": "object",
-        "properties": {
-          "order": {
-            "$ref": "#/components/schemas/KeyOrderDetail"
-          }
-        },
-        "required": [
-          "order"
-        ]
+        "$ref": "#/components/schemas/KeyOrderDetail"
       },
       "BrowserDeliveryFile": {
         "type": "object",
@@ -4399,29 +4481,38 @@
       "BrowserOrdersResponse": {
         "type": "object",
         "properties": {
-          "orders": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
             "type": "array",
             "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/BrowserOrder"
             }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 512
           }
         },
         "required": [
-          "orders"
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
         ],
-        "description": "Newest 100 owned orders, created_at descending then id descending. No cursor or pagination exists."
+        "description": "One page of owned orders; has_more is true exactly when next_cursor is not null."
       },
       "BrowserOrderResponse": {
-        "type": "object",
-        "properties": {
-          "order": {
-            "$ref": "#/components/schemas/BrowserOrderDetail"
-          }
-        },
-        "required": [
-          "order"
-        ]
+        "$ref": "#/components/schemas/BrowserOrderDetail"
       },
       "BatchFileInput": {
         "type": "object",
@@ -4682,6 +4773,9 @@
       "FileQuote": {
         "type": "object",
         "properties": {
+          "object": {
+            "const": "batch_quote"
+          },
           "model": {
             "type": "string",
             "maxLength": 194,
@@ -4719,7 +4813,7 @@
               "openai_jsonl"
             ]
           },
-          "quote_id": {
+          "id": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,80}$"
           },
@@ -4815,7 +4909,8 @@
           }
         },
         "required": [
-          "quote_id",
+          "object",
+          "id",
           "price_usd",
           "est_price_usd",
           "est_tokens",
@@ -5367,6 +5462,7 @@
       "catalog": {
         "summary": "Illustrative catalog",
         "value": {
+          "object": "batch_catalog",
           "ordering": "disabled",
           "any_model_ordering": "disabled",
           "envs": [
@@ -5432,13 +5528,14 @@
       "catalogQuote": {
         "summary": "Illustrative catalogQuote",
         "value": {
+          "object": "batch_quote",
           "model": "example-model",
           "source": "example-source",
           "prompt_count": 1,
           "samples_per_prompt": 1,
           "max_new_tokens": 128,
           "thinking": false,
-          "quote_id": "example-quote",
+          "id": "example-quote",
           "price_usd": 0.01,
           "est_tokens": 128,
           "eta_hours": 0.01,
@@ -5448,12 +5545,13 @@
       "pinnedQuote": {
         "summary": "Illustrative pinnedQuote",
         "value": {
+          "object": "batch_quote",
           "model": "example/model",
           "prompt_count": 1,
           "samples_per_prompt": 1,
           "max_new_tokens": 128,
           "thinking": false,
-          "quote_id": "example-quote",
+          "id": "example-quote",
           "price_usd": 0.01,
           "est_tokens": 128,
           "eta_hours": 0.01,
@@ -5476,89 +5574,89 @@
       "keyOrder": {
         "summary": "Illustrative keyOrder",
         "value": {
-          "order": {
-            "model": "example-model",
-            "source": "example-source",
-            "prompt_count": 1,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 128,
-            "thinking": false,
-            "id": "example-order",
-            "status": "delivered",
-            "price_usd": 0.01,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-10-07T00:00:00.000Z",
-            "updated_at": "2026-10-07T00:00:00.000Z",
-            "finished_at": "2026-10-07T00:01:00.000Z",
-            "refunded_usd": 0,
-            "deliveries": [
-              {
-                "delivery_id": "example-delivery",
-                "files": [
-                  {
-                    "name": "part-00000.parquet",
-                    "size": 128,
-                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                    "url": "/api/v1/dataset-orders/example-order/deliveries/example-delivery/files/part-00000.parquet"
-                  }
-                ]
-              }
-            ]
-          }
+          "object": "batch",
+          "model": "example-model",
+          "source": "example-source",
+          "prompt_count": 1,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 128,
+          "thinking": false,
+          "id": "example-order",
+          "status": "delivered",
+          "price_usd": 0.01,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-10-07T00:00:00.000Z",
+          "updated_at": "2026-10-07T00:00:00.000Z",
+          "finished_at": "2026-10-07T00:01:00.000Z",
+          "refunded_usd": 0,
+          "deliveries": [
+            {
+              "delivery_id": "example-delivery",
+              "files": [
+                {
+                  "name": "part-00000.parquet",
+                  "size": 128,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "url": "/api/v1/batches/example-order/deliveries/example-delivery/files/part-00000.parquet"
+                }
+              ]
+            }
+          ]
         }
       },
       "browserOrder": {
         "summary": "Illustrative browserOrder",
         "value": {
-          "order": {
-            "model": "example-model",
-            "source": "example-source",
-            "prompt_count": 1,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 128,
-            "thinking": false,
-            "id": "example-order",
-            "status": "delivered",
-            "price_usd": 0.01,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-10-07T00:00:00.000Z",
-            "updated_at": "2026-10-07T00:00:00.000Z",
-            "finished_at": "2026-10-07T00:01:00.000Z",
-            "refunded_usd": 0,
-            "deliveries": [
-              {
-                "delivery_id": "example-delivery",
-                "files": [
-                  {
-                    "name": "part-00000.parquet",
-                    "size": 128,
-                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                    "url": "/api/batch/orders/example-order/deliveries/example-delivery/files/part-00000.parquet"
-                  }
-                ]
-              }
-            ],
-            "billing": {
-              "status": "settled",
-              "reserved_micro_usd": 10000,
-              "held_micro_usd": 0,
-              "charged_micro_usd": 10000,
-              "released_micro_usd": 0
+          "object": "batch",
+          "model": "example-model",
+          "source": "example-source",
+          "prompt_count": 1,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 128,
+          "thinking": false,
+          "id": "example-order",
+          "status": "delivered",
+          "price_usd": 0.01,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-10-07T00:00:00.000Z",
+          "updated_at": "2026-10-07T00:00:00.000Z",
+          "finished_at": "2026-10-07T00:01:00.000Z",
+          "refunded_usd": 0,
+          "deliveries": [
+            {
+              "delivery_id": "example-delivery",
+              "files": [
+                {
+                  "name": "part-00000.parquet",
+                  "size": 128,
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "url": "/api/batch/orders/example-order/deliveries/example-delivery/files/part-00000.parquet"
+                }
+              ]
             }
+          ],
+          "billing": {
+            "status": "settled",
+            "reserved_micro_usd": 10000,
+            "held_micro_usd": 0,
+            "charged_micro_usd": 10000,
+            "released_micro_usd": 0
           }
         }
       },
       "keyOrders": {
         "summary": "Illustrative keyOrders",
         "value": {
-          "orders": [
+          "object": "list",
+          "data": [
             {
+              "object": "batch",
               "model": "example-model",
               "source": "example-source",
               "prompt_count": 1,
@@ -5576,14 +5674,18 @@
               "updated_at": "2026-10-07T00:00:00.000Z",
               "finished_at": null
             }
-          ]
+          ],
+          "has_more": false,
+          "next_cursor": null
         }
       },
       "browserOrders": {
         "summary": "Illustrative browserOrders",
         "value": {
-          "orders": [
+          "object": "list",
+          "data": [
             {
+              "object": "batch",
               "model": "example-model",
               "source": "example-source",
               "prompt_count": 1,
@@ -5608,7 +5710,9 @@
                 "released_micro_usd": 0
               }
             }
-          ]
+          ],
+          "has_more": false,
+          "next_cursor": null
         }
       },
       "error": {
@@ -5634,83 +5738,80 @@
       "keyCreatedOrder": {
         "summary": "Illustrative reserved order",
         "value": {
-          "order": {
-            "model": "example-model",
-            "source": "example-source",
-            "prompt_count": 1,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 128,
-            "thinking": false,
-            "id": "example-order",
-            "status": "reserved",
-            "price_usd": 0.01,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-10-07T00:00:00.000Z",
-            "updated_at": "2026-10-07T00:00:00.000Z",
-            "finished_at": null,
-            "refunded_usd": 0,
-            "deliveries": []
-          }
+          "object": "batch",
+          "model": "example-model",
+          "source": "example-source",
+          "prompt_count": 1,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 128,
+          "thinking": false,
+          "id": "example-order",
+          "status": "reserved",
+          "price_usd": 0.01,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-10-07T00:00:00.000Z",
+          "updated_at": "2026-10-07T00:00:00.000Z",
+          "finished_at": null,
+          "refunded_usd": 0,
+          "deliveries": []
         }
       },
       "browserCreatedOrder": {
         "summary": "Illustrative reserved order",
         "value": {
-          "order": {
-            "model": "example-model",
-            "source": "example-source",
-            "prompt_count": 1,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 128,
-            "thinking": false,
-            "id": "example-order",
-            "status": "reserved",
-            "price_usd": 0.01,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-10-07T00:00:00.000Z",
-            "updated_at": "2026-10-07T00:00:00.000Z",
-            "finished_at": null,
-            "refunded_usd": 0,
-            "deliveries": [],
-            "billing": {
-              "status": "held",
-              "reserved_micro_usd": 10000,
-              "held_micro_usd": 10000,
-              "charged_micro_usd": null,
-              "released_micro_usd": 0
-            }
+          "object": "batch",
+          "model": "example-model",
+          "source": "example-source",
+          "prompt_count": 1,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 128,
+          "thinking": false,
+          "id": "example-order",
+          "status": "reserved",
+          "price_usd": 0.01,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-10-07T00:00:00.000Z",
+          "updated_at": "2026-10-07T00:00:00.000Z",
+          "finished_at": null,
+          "refunded_usd": 0,
+          "deliveries": [],
+          "billing": {
+            "status": "held",
+            "reserved_micro_usd": 10000,
+            "held_micro_usd": 10000,
+            "charged_micro_usd": null,
+            "released_micro_usd": 0
           }
         }
       },
       "keyHistoricalOrder": {
         "summary": "Illustrative historical one-micro-USD key order",
         "value": {
-          "order": {
-            "model": "example-model",
-            "source": "example-source",
-            "prompt_count": 1,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 128,
-            "thinking": false,
-            "id": "example-historical-order",
-            "status": "reserved",
-            "price_usd": 1e-06,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-10-07T00:00:00.000Z",
-            "updated_at": "2026-10-07T00:00:00.000Z",
-            "finished_at": null,
-            "refunded_usd": 0,
-            "deliveries": []
-          }
+          "object": "batch",
+          "model": "example-model",
+          "source": "example-source",
+          "prompt_count": 1,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 128,
+          "thinking": false,
+          "id": "example-historical-order",
+          "status": "reserved",
+          "price_usd": 1e-06,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-10-07T00:00:00.000Z",
+          "updated_at": "2026-10-07T00:00:00.000Z",
+          "finished_at": null,
+          "refunded_usd": 0,
+          "deliveries": []
         }
       },
       "batchFile": {
@@ -5741,7 +5842,8 @@
       "fileQuote": {
         "summary": "A file quote",
         "value": {
-          "quote_id": "quote-file-example",
+          "object": "batch_quote",
+          "id": "quote-file-example",
           "price_usd": 12.5,
           "est_price_usd": 7.25,
           "est_tokens": 2000000,
@@ -5840,7 +5942,8 @@
       "fileEvaluationQuote": {
         "summary": "An evaluation quote on a file",
         "value": {
-          "quote_id": "22222222-3333-4444-8555-666666666666",
+          "object": "batch_quote",
+          "id": "22222222-3333-4444-8555-666666666666",
           "price_usd": 2.925146,
           "est_price_usd": 2.92508,
           "est_tokens": 64,
@@ -5888,138 +5991,137 @@
       "keyFileEvaluationOrder": {
         "summary": "A graded evaluation on a file",
         "value": {
-          "order": {
-            "id": "33333333-4444-4555-8666-777777777777",
-            "status": "delivered",
-            "model": "Qwen/Qwen3-8B",
-            "revision": "b968826d9c46dd6066d109eabc6255188de91218",
-            "input_file_id": "file-11111111-2222-4333-8444-555555555555",
-            "output_format": "openai_jsonl",
-            "verification": "draw",
+          "object": "batch",
+          "id": "33333333-4444-4555-8666-777777777777",
+          "status": "delivered",
+          "model": "Qwen/Qwen3-8B",
+          "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "input_file_id": "file-11111111-2222-4333-8444-555555555555",
+          "output_format": "openai_jsonl",
+          "verification": "draw",
+          "seed": 7,
+          "gpu_count": 1,
+          "prompt_count": 2,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 64,
+          "thinking": false,
+          "sampling": {
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "top_k": 20,
+            "max_tokens": 64,
             "seed": 7,
-            "gpu_count": 1,
-            "prompt_count": 2,
-            "samples_per_prompt": 1,
-            "max_new_tokens": 64,
-            "thinking": false,
-            "sampling": {
-              "temperature": 0.6,
-              "top_p": 0.95,
-              "top_k": 20,
-              "max_tokens": 64,
-              "seed": 7,
-              "n": 1
-            },
-            "price_usd": 2.92513,
-            "cancel_requested": false,
-            "status_reason": null,
-            "needs_attention": false,
-            "progress": null,
-            "created_at": "2026-11-09T11:43:31.000Z",
-            "updated_at": "2026-11-09T11:55:00.000Z",
-            "finished_at": "2026-11-09T11:55:00.000Z",
-            "purpose": "eval",
-            "evaluation": {
-              "grader": "boxed_math_v1",
-              "status": "graded",
+            "n": 1
+          },
+          "price_usd": 2.92513,
+          "cancel_requested": false,
+          "status_reason": null,
+          "needs_attention": false,
+          "progress": null,
+          "created_at": "2026-11-09T11:43:31.000Z",
+          "updated_at": "2026-11-09T11:55:00.000Z",
+          "finished_at": "2026-11-09T11:55:00.000Z",
+          "purpose": "eval",
+          "evaluation": {
+            "grader": "boxed_math_v1",
+            "status": "graded",
+            "complete": true,
+            "summary": {
               "complete": true,
-              "summary": {
-                "complete": true,
-                "envs": {
-                  "boxed_math_v1": {
-                    "n_problems": 2,
-                    "samples": 1,
-                    "expected_rows": 2,
-                    "graded_rows": 2,
-                    "ungraded_rows": 0,
-                    "missing_rows": 0,
-                    "mean_score": 0.5,
-                    "n_problems_graded": 2,
-                    "missing_problems": 0,
-                    "requested_samples": 2,
-                    "completed_samples": 2,
-                    "graded_samples": 2,
-                    "attempted_samples": null,
-                    "tool_calls_total": null,
-                    "mean_completion_tokens": 53,
-                    "mean_turns": null,
-                    "truncation_rate": 0.5,
-                    "format_failure_rate": 0.5,
-                    "stop_reasons": {
-                      "length": 1,
-                      "stop": 1
-                    },
-                    "complete": true,
-                    "pass@1": {
-                      "value": 0.5,
-                      "ci95": [
-                        0,
-                        1
-                      ]
-                    },
-                    "pass@k": {
-                      "1": 0.5
-                    }
-                  }
-                },
-                "macro": {
-                  "pass@1": 0.5,
+              "envs": {
+                "boxed_math_v1": {
+                  "n_problems": 2,
+                  "samples": 1,
+                  "expected_rows": 2,
+                  "graded_rows": 2,
+                  "ungraded_rows": 0,
+                  "missing_rows": 0,
+                  "mean_score": 0.5,
+                  "n_problems_graded": 2,
+                  "missing_problems": 0,
+                  "requested_samples": 2,
+                  "completed_samples": 2,
+                  "graded_samples": 2,
+                  "attempted_samples": null,
+                  "tool_calls_total": null,
+                  "mean_completion_tokens": 53,
+                  "mean_turns": null,
+                  "truncation_rate": 0.5,
+                  "format_failure_rate": 0.5,
+                  "stop_reasons": {
+                    "length": 1,
+                    "stop": 1
+                  },
+                  "complete": true,
+                  "pass@1": {
+                    "value": 0.5,
+                    "ci95": [
+                      0,
+                      1
+                    ]
+                  },
                   "pass@k": {
                     "1": 0.5
                   }
                 }
-              }
-            },
-            "refunded_usd": 1.6e-05,
-            "deliveries": [
-              {
-                "delivery_id": "dl-33333333-4444-4555-8666-777777777777",
-                "files": [
-                  {
-                    "name": "manifest.json",
-                    "size": 1030,
-                    "sha256": null,
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/manifest.json"
-                  },
-                  {
-                    "name": "output-00000.jsonl",
-                    "size": 1255,
-                    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/output-00000.jsonl"
-                  },
-                  {
-                    "name": "report.json",
-                    "size": 2546,
-                    "sha256": null,
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/report.json"
-                  }
-                ]
               },
-              {
-                "delivery_id": "evaluation",
-                "files": [
-                  {
-                    "name": "graded.parquet",
-                    "size": 4728,
-                    "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/graded.parquet"
-                  },
-                  {
-                    "name": "manifest.json",
-                    "size": 991,
-                    "sha256": null,
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/manifest.json"
-                  },
-                  {
-                    "name": "report.json",
-                    "size": 3869,
-                    "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
-                    "url": "/api/v1/dataset-orders/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/report.json"
-                  }
-                ]
+              "macro": {
+                "pass@1": 0.5,
+                "pass@k": {
+                  "1": 0.5
+                }
               }
-            ]
-          }
+            }
+          },
+          "refunded_usd": 1.6e-05,
+          "deliveries": [
+            {
+              "delivery_id": "dl-33333333-4444-4555-8666-777777777777",
+              "files": [
+                {
+                  "name": "manifest.json",
+                  "size": 1030,
+                  "sha256": null,
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/manifest.json"
+                },
+                {
+                  "name": "output-00000.jsonl",
+                  "size": 1255,
+                  "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/output-00000.jsonl"
+                },
+                {
+                  "name": "report.json",
+                  "size": 2546,
+                  "sha256": null,
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/dl-33333333-4444-4555-8666-777777777777/files/report.json"
+                }
+              ]
+            },
+            {
+              "delivery_id": "evaluation",
+              "files": [
+                {
+                  "name": "graded.parquet",
+                  "size": 4728,
+                  "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/graded.parquet"
+                },
+                {
+                  "name": "manifest.json",
+                  "size": 991,
+                  "sha256": null,
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/manifest.json"
+                },
+                {
+                  "name": "report.json",
+                  "size": 3869,
+                  "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+                  "url": "/api/v1/batches/33333333-4444-4555-8666-777777777777/deliveries/evaluation/files/report.json"
+                }
+              ]
+            }
+          ]
         }
       }
     }

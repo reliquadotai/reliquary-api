@@ -44,7 +44,8 @@ export type FilePricing = Record<string, unknown> & { grading_fee_usd?: number }
 /** How the samples are checked: `draw` is the public seeded (forced) draw that every file order uses. */
 export type BatchVerification = 'qualified' | 'draw';
 export type FileBatchQuote = {
-  quote_id: string;
+  object: 'batch_quote';
+  id: string;
   price_usd: number;
   est_price_usd: number;
   est_tokens: number;
@@ -104,7 +105,8 @@ type PinnedIdentity = {
   sampling: BatchSampling;
 };
 export type BatchQuote = FileBatchQuote | (BatchConfiguration & {
-  quote_id: string;
+  object: 'batch_quote';
+  id: string;
   price_usd: number;
   est_tokens: number;
   eta_hours: number;
@@ -155,6 +157,7 @@ export type BatchOrderProgress = {
 };
 type FileConfiguration = Omit<BatchConfiguration, 'thinking'> & { thinking?: boolean };
 type OrderFields = {
+  object: 'batch';
   id: string;
   status: BatchOrderStatus;
   price_usd: number;
@@ -176,11 +179,11 @@ export type BatchOrderDetail = BatchOrder & {
   refunded_usd: number;
   deliveries: { delivery_id: string; files: BatchDeliveryFile[] }[];
 };
-export type BatchOrdersResponse = { orders: BatchOrder[] };
+/** A v1 list body: one page, `next_cursor` is null on the last page. */
+export type ListPage<T> = { object: 'list'; data: T[]; has_more: boolean; next_cursor: string | null };
 type WithoutBilling<T> = T extends unknown ? Omit<T, 'billing'> : never;
 export type GenerationOrder = WithoutBilling<BatchOrder>;
 export type GenerationOrderDetail = WithoutBilling<BatchOrderDetail>;
-export type GenerationOrdersResponse = { orders: GenerationOrder[] };
 
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -352,7 +355,8 @@ function preview(value: unknown): FilePreviewLine[] {
 }
 function parseFileQuote(value: Record<string, unknown>): FileBatchQuote {
   if (
-    !id(value['quote_id']) ||
+    value['object'] !== 'batch_quote' ||
+    !id(value['id']) ||
     !money(value['price_usd']) ||
     value['price_usd'] < 0.01 ||
     !money(value['est_price_usd']) ||
@@ -377,7 +381,8 @@ function parseFileQuote(value: Record<string, unknown>): FileBatchQuote {
     ...(value['architecture'] !== undefined ? { architecture: value['architecture'] as string } : {}),
     ...(thinking !== undefined ? { thinking } : {}),
     ...evaluation,
-    quote_id: value['quote_id'] as string,
+    object: 'batch_quote' as const,
+    id: value['id'] as string,
     price_usd: value['price_usd'] as number,
     est_price_usd: value['est_price_usd'] as number,
     est_tokens: value['est_tokens'] as number,
@@ -435,7 +440,8 @@ export function parseBatchQuote(value: unknown): BatchQuote {
   if (record(value) && Object.hasOwn(value, 'input_file_id')) return parseFileQuote(value);
   if (
     !record(value) ||
-    !id(value['quote_id']) ||
+    value['object'] !== 'batch_quote' ||
+    !id(value['id']) ||
     !money(value['price_usd']) ||
     value['price_usd'] < 0.01 ||
     !integer(value['est_tokens']) ||
@@ -446,7 +452,8 @@ export function parseBatchQuote(value: unknown): BatchQuote {
   const common = {
     ...configuration(value),
     ...identity(value),
-    quote_id: value['quote_id'] as string,
+    object: 'batch_quote' as const,
+    id: value['id'] as string,
     price_usd: value['price_usd'] as number,
     est_tokens: value['est_tokens'] as number,
     eta_hours: value['eta_hours'] as number,
@@ -502,6 +509,7 @@ function billing(value: unknown): BatchBilling {
 export function parseGenerationOrder(value: unknown): GenerationOrder {
   if (
     !record(value) ||
+    value['object'] !== 'batch' ||
     !id(value['id']) ||
     !BATCH_ORDER_STATUSES.includes(value['status'] as BatchOrderStatus) ||
     !money(value['price_usd']) ||
@@ -518,6 +526,7 @@ export function parseGenerationOrder(value: unknown): GenerationOrder {
     ...(Object.hasOwn(value, 'input_file_id')
       ? { ...fileIdentity(value), ...fileOrderEvaluation(value) }
       : { ...configuration(value), ...identity(value) }),
+    object: 'batch' as const,
     id: value['id'] as string,
     status: value['status'] as BatchOrderStatus,
     price_usd: value['price_usd'] as number,
@@ -606,7 +615,7 @@ function orderDetail(value: unknown, audience: 'browser' | 'key'): BatchOrderDet
           (typeof file['sha256'] === 'string' && /^[0-9a-f]{64}$/.test(file['sha256']))
         ) ||
         file['url'] !==
-          (audience === 'browser' ? '/api/batch/orders/' : '/api/v1/dataset-orders/') +
+          (audience === 'browser' ? '/api/batch/orders/' : '/api/v1/batches/') +
             order.id +
             '/deliveries/' +
             delivery['delivery_id'] +
@@ -626,15 +635,26 @@ function orderDetail(value: unknown, audience: 'browser' | 'key'): BatchOrderDet
   });
   return { ...order, refunded_usd: value['refunded_usd'] as number, deliveries };
 }
-export function parseBatchOrders(value: unknown): BatchOrdersResponse {
-  if (!record(value) || !Array.isArray(value['orders']) || value['orders'].length > 100) fail();
-  const orders = value['orders'].map(parseBatchOrder);
-  if (new Set(orders.map((order) => order.id)).size !== orders.length) fail();
-  return { orders };
+function listPage<T>(value: unknown, parse: (item: unknown) => T, key: (item: T) => string): ListPage<T> {
+  if (
+    !record(value) ||
+    value['object'] !== 'list' ||
+    !Array.isArray(value['data']) ||
+    value['data'].length > 100 ||
+    typeof value['has_more'] !== 'boolean' ||
+    !(value['next_cursor'] === null || text(value['next_cursor'], 512)) ||
+    value['has_more'] !== (value['next_cursor'] !== null)
+  )
+    fail();
+  const data = value['data'].map(parse);
+  if (new Set(data.map(key)).size !== data.length) fail();
+  return { object: 'list', data, has_more: value['has_more'], next_cursor: value['next_cursor'] as string | null };
+}
+export function parseBatchOrders(value: unknown): ListPage<BatchOrder> {
+  return listPage(value, parseBatchOrder, (order) => order.id);
 }
 export function parseBatchOrderResponse(value: unknown): BatchOrderDetail {
-  if (!record(value)) fail();
-  return parseBatchOrderDetail(value['order']);
+  return parseBatchOrderDetail(value);
 }
 
 export function parseBatchOrderDetail(value: unknown): BatchOrderDetail {
@@ -643,13 +663,9 @@ export function parseBatchOrderDetail(value: unknown): BatchOrderDetail {
 export function parseGenerationOrderDetail(value: unknown): GenerationOrderDetail {
   return orderDetail(value, 'key');
 }
-export function parseGenerationOrders(value: unknown): GenerationOrdersResponse {
-  if (!record(value) || !Array.isArray(value['orders']) || value['orders'].length > 100) fail();
-  const orders = value['orders'].map(parseGenerationOrder);
-  if (new Set(orders.map(order => order.id)).size !== orders.length) fail();
-  return { orders };
+export function parseGenerationOrders(value: unknown): ListPage<GenerationOrder> {
+  return listPage(value, parseGenerationOrder, (order) => order.id);
 }
 export function parseGenerationOrderResponse(value: unknown): GenerationOrderDetail {
-  if (!record(value)) fail();
-  return parseGenerationOrderDetail(value['order']);
+  return parseGenerationOrderDetail(value);
 }

@@ -46,12 +46,12 @@ test('native order reads preserve queue position and unknown start, and OpenAI a
   const generationOrder = generation.example('keyFileEvaluationOrder');
   const evaluationOrder = evaluations.example('order');
   for (const [spec, schema, wire, key, parse] of [
-    [generation, 'KeyOrderResponse', generationOrder, 'order', parseGenerationOrderResponse],
+    [generation, 'KeyOrderResponse', generationOrder, null, parseGenerationOrderResponse],
     [evaluations, 'OrderResponse', evaluationOrder, 'evaluation', parseEvaluationOrder],
   ]) {
     assert.ok(!Object.hasOwn(parse(wire), 'queue_position'));
-    const order = { ...wire[key], status: 'queued', status_reason: 'waiting_for_capacity', ...queue };
-    const queued = { [key]: order };
+    const order = { ...(key ? wire[key] : wire), status: 'queued', status_reason: 'waiting_for_capacity', ...queue };
+    const queued = key ? { [key]: order } : order;
     assert.deepEqual(spec.errors(schema, queued), []);
     assert.equal(parse(queued).queue_position, 1);
     assert.equal(parse(queued).estimated_start_at, null);
@@ -70,10 +70,10 @@ test('native order reads preserve queue position and unknown start, and OpenAI a
 });
 
 test('native order lists retain queue fields and forced-draw verification', () => {
-  const { refunded_usd: _refund, deliveries: _deliveries, ...order } = generation.example('keyFileEvaluationOrder').order;
-  const orders = { orders: [{ ...order, status: 'queued', ...queue }] };
+  const { refunded_usd: _refund, deliveries: _deliveries, ...order } = generation.example('keyFileEvaluationOrder');
+  const orders = { object: 'list', data: [{ ...order, status: 'queued', ...queue }], has_more: false, next_cursor: null };
   assert.deepEqual(generation.errors('KeyOrdersResponse', orders), []);
-  assert.equal(parseGenerationOrders(orders).orders[0].queue_position, 1);
+  assert.equal(parseGenerationOrders(orders).data[0].queue_position, 1);
 
   const { refunded_usd: _returned, files: _files, summary: _summary, generation: _generation, ...evaluation } = evaluations.example('order').evaluation;
   const listed = { evaluations: [{ ...evaluation, mode: 'subnet', status: 'queued', verification: 'draw', ...queue }] };

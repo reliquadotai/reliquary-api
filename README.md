@@ -90,7 +90,7 @@ Public run monitoring is available through `createPublicClient().read("runs")` a
 Start with a public discovery request; it creates no order and needs no credential:
 
 ```sh
-curl --fail-with-body --silent --show-error https://api.reliqua.ai/api/v1/generation/catalog
+curl --fail-with-body --silent --show-error https://api.reliqua.ai/api/v1/batches/catalog
 ```
 
 After installing the reviewed package, the equivalent client request is:
@@ -108,7 +108,7 @@ const catalog = await generation.catalog();
 // quotes accept (null until the platform has read the list).
 ```
 
-To inspect owned history without creating work, call `await generation.orders()` and then `await generation.detail(ownedOrderId)` with an ID from that response. To request a quote, select an exact model ID and one of that model's source IDs from the returned catalogue:
+To inspect owned history without creating work, call `await generation.orders()` and then `await generation.detail(ownedOrderId)` with an ID from `data` of that page. To request a quote, select an exact model ID and one of that model's source IDs from the returned catalogue:
 
 ```ts
 const quote = await generation.quote({
@@ -119,7 +119,7 @@ const quote = await generation.quote({
   max_new_tokens: 128,
   thinking: false,
 });
-console.log({ quoteId: quote.quote_id, priceUsd: quote.price_usd, expiresAt: quote.expires_at });
+console.log({ quoteId: quote.id, priceUsd: quote.price_usd, expiresAt: quote.expires_at });
 ```
 
 Replace the two identifiers with reviewed catalogue values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`; see the [generation schema examples](contracts/generation.openapi.json).
@@ -135,7 +135,7 @@ const generation = createGenerationClient(
 );
 ```
 
-That transport owns session cookies, approved mutation origins, XSRF and session expiry. API-key routes use `/api/v1/dataset-orders`; browser routes use `/api/batch/orders`. Browser order responses include billing and browser delivery URLs; key responses omit that receipt. `catalog()` and `quote()` preserve the common response format. List responses contain the newest 100 owned orders and expose no cursor.
+That transport owns session cookies, approved mutation origins, XSRF and session expiry. API-key routes use `/api/v1/batches`; browser routes use `/api/batch/orders`. Browser order responses include billing and browser delivery URLs; key responses omit that receipt. `catalog()` and `quote()` preserve the common response format. `orders({ limit, cursor })` returns one page `{ object: 'list', data, has_more, next_cursor }`; pass `next_cursor` back as `cursor` while `has_more` is true. Orders and quotes are returned unwrapped, with `object` and `id`.
 
 For key downloads, `transport.download(orderId, deliveryId, fileName, { offset, maxBytes })` returns bytes and content metadata. Each read is bounded to at most 256 KiB by the client, checks 200/206 and validates partial ranges. The server also permits full-file responses; the client bound is not a server range limit. Resolve identifiers from owned detail and verify file size/digest when assembling an artifact.
 
@@ -152,7 +152,7 @@ const file = await uploadFile(transport, './requests.jsonl'); // resumable: pass
 const generation = createGenerationClient(transport.request);
 const quote = await generation.quote({ model: 'org/name', revision: 'FULL_40_HEX_COMMIT', input_file_id: file.id, output_format: 'openai_jsonl' });
 // Review price, line_errors, preview and expiry, then order with a stable key:
-const order = await generation.create(quote.quote_id, 'stable-request-key-0001');
+const order = await generation.create(quote.id, 'stable-request-key-0001');
 // Later, once delivered:
 const files = await downloadDelivery(transport, await generation.detail(order.id), './results');
 ```
@@ -166,7 +166,7 @@ To evaluate a model on your own questions, give every line a top-level `referenc
 ```ts
 const quote = await generation.quote({ model: 'org/name', revision: 'FULL_40_HEX_COMMIT', input_file_id: file.id, grader: 'boxed_math_v1' });
 // quote.purpose === 'eval', quote.grader, quote.pricing.grading_fee_usd (before the margin; included in price_usd)
-const order = await generation.create(quote.quote_id, 'stable-request-key-0002');
+const order = await generation.create(quote.id, 'stable-request-key-0002');
 // Later: (await generation.detail(order.id)).evaluation -> { grader, status: 'pending' | 'graded' | 'ungraded', complete, summary }
 ```
 
