@@ -268,7 +268,7 @@ test('the generation client sends the grader and checks it on the returned quote
 });
 
 test('release skills cover evaluations on a file and the discovery questions', async () => {
-  assert.equal(OFFICIAL_SKILLS.length, 28);
+  assert.equal(OFFICIAL_SKILLS.length, 27);
   assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.14.0'));
   assert.equal(new Set(OFFICIAL_SKILLS.map(skill => skill.docs)).size, OFFICIAL_SKILLS.length);
   const skill = id => OFFICIAL_SKILLS.find(item => item.id === id);
@@ -355,6 +355,7 @@ test('the developer preview names no retired route', () => {
   for (const needle of ['/api/v1/training', '/api/v1/jobs', '/api/v1/job-inputs', '/api/v1/dataset-orders', 'generation/catalog'])
     assert.ok(!text.includes(needle), needle);
   assert.doesNotMatch(text, /affine/i);
+  assert.doesNotMatch(text, /reliquary_resource|resource-drafts/);
 });
 
 test('the evaluations contract names the object field and the optional idempotency key on quotes and the webhook secret', () => {

@@ -17,7 +17,7 @@ Use the [public HTTP reference](https://app.reliqua.ai/docs/api-reference/overvi
 
 ## Customer developer preview
 
-The package also ships the lightweight `reliqua` CLI and 28 official task-oriented skills. Node.js 22 or later is required. From a reviewed source checkout:
+The package also ships the lightweight `reliqua` CLI and 27 official task-oriented skills. Node.js 22 or later is required. From a reviewed source checkout:
 
 ```sh
 npm ci

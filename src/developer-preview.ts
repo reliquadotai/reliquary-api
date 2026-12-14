@@ -799,63 +799,6 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "version": "0.14.0"
   },
   {
-    "id": "reliquary-resource-drafts",
-    "title": "Manage saved resource drafts",
-    "description": "Inspect and edit owned saved resource configurations with exact revision control and no implied execution.",
-    "prompt": "Find my saved draft and update its reviewed configuration without launching it.",
-    "category": "resources",
-    "interfaces": [
-      "mcp",
-      "http"
-    ],
-    "access": "approval-required",
-    "state": "gated",
-    "stateReason": "Mutations require user intent, scoped write authority and exact revision; archive requires explicit approval.",
-    "requiredScopes": [
-      "resources"
-    ],
-    "apiRoutes": [
-      {
-        "method": "GET",
-        "path": "/api/resources"
-      },
-      {
-        "method": "GET",
-        "path": "/api/resources/{id}"
-      },
-      {
-        "method": "POST",
-        "path": "/api/resources"
-      },
-      {
-        "method": "PATCH",
-        "path": "/api/resources/{id}"
-      },
-      {
-        "method": "DELETE",
-        "path": "/api/resources/{id}"
-      }
-    ],
-    "mcpTools": [
-      "reliquary_connection",
-      "reliquary_resources_list",
-      "reliquary_resource_get",
-      "reliquary_resource_create",
-      "reliquary_resource_update",
-      "reliquary_resource_archive"
-    ],
-    "guidance": [
-      "List owned resources with supported kind, archived and cursor filters only as needed. Read resource_get for the exact ID and current revision before editing or archiving.",
-      "For a requested new draft use resource_create with supported kind, reviewed name/config and a stable caller-supplied idempotencyKey. Configuration must fit the registered schema and platform validation.",
-      "For a requested replacement use resource_update with current revision, kind, name and full config. HTTP carries X-Resource-Revision; a conflict requires reloading and review rather than overwriting another edit.",
-      "For archive, obtain explicit approval of that exact draft and call resource_archive with current revision and approveExecution:true. Archive does not cancel a running task.",
-      "Saving/editing a draft does not launch or reserve execution. Preserve the original create key after an unknown result; update/archive have no key field and require current-state inspection before any repeat."
-    ],
-    "expectedResult": "An inspected or saved owned draft with exact revision and no implicit launch.",
-    "docs": "/docs/agents/resource-drafts",
-    "version": "0.14.0"
-  },
-  {
     "id": "reliquary-run-catalog",
     "title": "Find a published training run",
     "description": "Find the current or historical public run to inspect, using published identifiers and availability.",
