@@ -195,6 +195,27 @@ test('lost create acknowledgement restarts through exact owned receipt, without 
   assert.equal(creates, 1); assert.equal(quotes, 1);
 });
 
+test('a journal written before v1 (quote_id only) resumes through the same receipt', async t => {
+  const dir = await privateDirectory(t), journalPath = join(dir, 'state.private.json'), f = fixture();
+  let placed = false, creates = 0;
+  const client = createEvaluationClient(async (path, init = {}) => {
+    if (path.endsWith('/catalog')) return f.catalog;
+    if (path.endsWith('/quotes')) return f.quote;
+    if (init.method === 'POST') { creates++; placed = true; throw new TypeError('lost acknowledgement'); }
+    if (path.includes('?')) return { object: 'list', data: placed ? [f.order] : [], has_more: false, next_cursor: null };
+    return f.order;
+  });
+  const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
+  await assert.rejects(runCheckpointEvaluation(f.config, { ...options, confirm: true }), e => e.code === 'outcome_unknown');
+  const legacy = JSON.parse(await readFile(journalPath, 'utf8'));
+  for (const entry of legacy.entries) { entry.quote.quote_id = entry.quote.id; delete entry.quote.id; delete entry.quote.object; }
+  await writeFile(journalPath, JSON.stringify(legacy));
+  const resumed = await runCheckpointEvaluation(f.config, options);
+  assert.equal(resumed.entries[0].phase, 'delivered');
+  assert.equal(resumed.entries[0].quote.id, f.quote.id);
+  assert.equal(creates, 1);
+});
+
 test('unresolved confirmation never requotes or rekeys; failed authorization preserves it', async t => {
   const dir = await privateDirectory(t), journalPath = join(dir, 'state.private.json'), f = fixture();
   let creates = 0, forbidden = false; const bodies = [], keys = [];

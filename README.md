@@ -271,6 +271,8 @@ response bodies are not uploaded. Maintained tests and fixtures remain versioned
 
 **Service compatibility:** these helpers require deployed evaluation support for `client_ref`, exact reconciliation filters and the documented quote fields. Read current catalog `qualified_support` and protocol pins before selecting frozen sets; older services or retained consumer packages may not support them. Installing this client does not upgrade the service or qualify execution.
 
+The evaluation client's `orders` method is now `list` (cursor pages: `limit`, `cursor`, `next_cursor`), and quotes carry `id` instead of `quote_id`.
+
 The evaluation client uses the existing `/api/v1/evaluations` order API and an
 `evaluations:write` workspace key. Evaluation approval, current qualified sets,
 pricing and execution availability remain server gates. These examples do not
