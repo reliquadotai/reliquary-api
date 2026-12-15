@@ -27,7 +27,7 @@ Expected result: An uploaded file with references, its reviewed evaluation quote
 
 ## Interfaces and limits
 
-Supported interfaces: mcp, http. The lightweight `reliqua` CLI 0.14.0 supports public reads and the environment registry. Uploading and launching require separate explicit approval. Installing instructions does not enable a server capability or authorize execution. Use only an already configured interface and registered tools. If installation is needed, obtain authorization and use https://app.reliqua.ai/docs/agents/cli; do not guess a public npm package.
+Supported interfaces: mcp, http. The lightweight `reliqua` CLI 0.14.1 supports public reads and the environment registry. Uploading and launching require separate explicit approval. Installing instructions does not enable a server capability or authorize execution. Use only an already configured interface and registered tools. If installation is needed, obtain authorization and use https://app.reliqua.ai/docs/agents/cli; do not guess a public npm package.
 
 For MCP call `reliquary_connection` first, then use the task-relevant registered tools: `reliquary_generation_catalog`, `reliquary_batch_upload`, `reliquary_batch_file_get`, `reliquary_batch_input_files`, `reliquary_batch_quote`, `reliquary_batch_order`, `reliquary_generation_order_get`, `reliquary_batch_files`, `reliquary_batch_download`. A registered tool is not proof of a valid credential or enabled service. Mutation tools require the configured write setting and upstream scope; do not enable writes automatically.
 

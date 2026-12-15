@@ -62,7 +62,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A connection diagnosis and the exact next supported discovery step.",
     "docs": "/docs/agents/connect",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua doctor --json"
   },
   {
@@ -99,7 +99,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A bounded GPU shortlist with package and per-GPU rates, observation clocks and an explicit booking boundary.",
     "docs": "/docs/agents/compute",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua compute list --gpu H200 --limit 20 --json"
   },
   {
@@ -140,7 +140,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A source-qualified checkpoint summary with exact revision, publication time and limits of what it proves.",
     "docs": "/docs/agents/observe",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua inventory --json"
   },
   {
@@ -196,7 +196,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A product-by-product readiness explanation grounded in returned gates.",
     "docs": "/docs/agents/product-readiness",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua capabilities --json"
   },
   {
@@ -237,7 +237,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A freshness and coverage diagnosis without changing collection services.",
     "docs": "/docs/agents/monitoring-health",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua monitoring health --json"
   },
   {
@@ -272,7 +272,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A dated historical comparison with visible retention and coverage gaps.",
     "docs": "/docs/agents/network-history",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-network-analytics",
@@ -306,7 +306,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A focused interpretation of one published analytics view with units and provenance.",
     "docs": "/docs/agents/network-analytics",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-generation-discover",
@@ -352,7 +352,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "An actionable list of supported generation choices and current gates.",
     "docs": "/docs/agents/generation-discover",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua generation catalog --json"
   },
   {
@@ -406,7 +406,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A server-issued estimate with exact inputs, maximum cost and expiry; no order.",
     "docs": "/docs/agents/generation-quote",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-generation-order",
@@ -448,7 +448,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "One submitted order or a precise refusal/unknown outcome with its original request identity.",
     "docs": "/docs/agents/generation-order",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-generation-track",
@@ -488,7 +488,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "An owned order status with progress, delivered-file metadata and billing distinctions.",
     "docs": "/docs/agents/generation-track",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-generation-delivery",
@@ -529,7 +529,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "Verified delivery metadata and the requested bounded file content.",
     "docs": "/docs/agents/generation-delivery",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-generation-cancel",
@@ -569,7 +569,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A cancellation request result with honest remaining work and refund status.",
     "docs": "/docs/agents/generation-cancel",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-evaluation-discover",
@@ -610,7 +610,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A source-backed choice of qualified evaluation sets and execution modes.",
     "docs": "/docs/agents/evaluation-discover",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua evaluations catalog --json"
   },
   {
@@ -652,7 +652,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A quoted bounded evaluation configuration ready for a separate execution decision.",
     "docs": "/docs/agents/evaluation-quote",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-evaluation-order",
@@ -693,7 +693,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "One owned evaluation order with the approved configuration and request identity.",
     "docs": "/docs/agents/evaluation-order",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-evaluation-review",
@@ -739,7 +739,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A qualified evaluation interpretation with exact configuration and any incomplete grading.",
     "docs": "/docs/agents/evaluation-review",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-evaluation-cancel",
@@ -779,7 +779,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A server cancellation result with remaining work and refund uncertainty.",
     "docs": "/docs/agents/evaluation-cancel",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-credits",
@@ -817,7 +817,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A scoped balance/ledger explanation with currency, timestamps and settlement limits.",
     "docs": "/docs/agents/credits",
-    "version": "0.14.0"
+    "version": "0.14.1"
   },
   {
     "id": "reliquary-run-catalog",
@@ -851,7 +851,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A published run selection with its actual availability and source time.",
     "docs": "/docs/agents/run-catalog",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua runs list --json"
   },
   {
@@ -892,7 +892,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A source-dated progress report with actual coordinates, freshness and unresolved gaps.",
     "docs": "/docs/agents/run-monitor",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua runs inspect --json"
   },
   {
@@ -928,7 +928,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A benchmark comparison with explicit coordinate, provenance and comparability limits.",
     "docs": "/docs/agents/run-benchmarks",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua runs inspect --json"
   },
   {
@@ -964,7 +964,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "Measured per-environment response-token counts and shares with original source time.",
     "docs": "/docs/agents/run-token-mix",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua runs inspect --json"
   },
   {
@@ -1000,7 +1000,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A bounded declared-fleet comparison with qualified metrics and explicit unknowns.",
     "docs": "/docs/agents/run-gpu-fleet",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "command": "reliqua runs inspect --json"
   },
 {
@@ -1069,7 +1069,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   "expectedResult": "An uploaded file, its reviewed quote, and at most one submitted order with its original request identity.",
   "docs": "/docs/agents/batch-files",
   "reference": "/docs/api-reference/batch",
-  "version": "0.14.0"
+  "version": "0.14.1"
 },
 {
   "id": "reliquary-batch-download",
@@ -1110,7 +1110,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   ],
   "expectedResult": "Delivered files on disk with their paths, sizes and sha256 verification.",
   "docs": "/docs/agents/batch-download",
-  "version": "0.14.0"
+  "version": "0.14.1"
 },
 {
   "id": "reliquary-evaluation-file",
@@ -1192,13 +1192,13 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   "expectedResult": "An uploaded file with references, its reviewed evaluation quote, at most one submitted order and, once graded, its scores with their limits.",
   "docs": "/docs/agents/evaluation-file",
   "reference": "/docs/api-reference/file-evaluations",
-  "version": "0.14.0"
+  "version": "0.14.1"
 }
 ];
 
 export const DEVELOPER_PREVIEW = {
-  version: '0.14.0',
-  releaseManifest: '/releases/0.14.0.json',
+  version: '0.14.1',
+  releaseManifest: '/releases/0.14.1.json',
   cli: 'reliqua',
   executionEnabled: false,
   docsOrigin: 'https://app.reliqua.ai',

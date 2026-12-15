@@ -46,10 +46,10 @@ test('every published example validates against the schema of each operation tha
   }
 });
 
-test('contract versions and package exports describe release 0.14.0', () => {
-  assert.equal(pkg.version, '0.14.0');
-  assert.equal(DEVELOPER_PREVIEW.version, '0.14.0');
-  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.14.0.json');
+test('contract versions and package exports describe release 0.14.1', () => {
+  assert.equal(pkg.version, '0.14.1');
+  assert.equal(DEVELOPER_PREVIEW.version, '0.14.1');
+  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.14.1.json');
   assert.equal(contracts.generation.info.version, '0.4.0');
   assert.equal(contracts.evaluations.info.version, '0.3.0');
   assert.equal(contracts.openai.info.version, '0.1.0');
@@ -269,7 +269,7 @@ test('the generation client sends the grader and checks it on the returned quote
 
 test('release skills cover evaluations on a file and the discovery questions', async () => {
   assert.equal(OFFICIAL_SKILLS.length, 27);
-  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.14.0'));
+  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.14.1'));
   assert.equal(new Set(OFFICIAL_SKILLS.map(skill => skill.docs)).size, OFFICIAL_SKILLS.length);
   const skill = id => OFFICIAL_SKILLS.find(item => item.id === id);
   const file = skill('reliquary-evaluation-file');
@@ -378,4 +378,11 @@ test('the evaluations contract names the object field and the optional idempoten
   }
   const order = spec.paths['/api/v1/evaluations'].post.parameters.find(p => p.name === 'Idempotency-Key');
   assert.equal(order.required, true);
+});
+
+test('the LoRA RL task key is rl_lora in the catalogue vocabulary and the models fixture', async () => {
+  const { MODEL_TASKS, parseModelList } = await import('../dist/index.js');
+  assert.deepEqual([...MODEL_TASKS], ['batch', 'eval', 'agentic', 'rl_lora', 'rl_full']);
+  const page = parseModelList(await json('./fixtures/models-v1-page.json'));
+  assert.equal(page.data[0].tasks.rl_lora, 'open');
 });

@@ -4,7 +4,7 @@
  */
 import { isCustomerEnvId, parseListPage, type ListPage } from './batch-orders.js';
 
-export const MODEL_TASKS = ['batch', 'eval', 'agentic', 'rl_tinker', 'rl_full'] as const;
+export const MODEL_TASKS = ['batch', 'eval', 'agentic', 'rl_lora', 'rl_full'] as const;
 export type ModelTask = (typeof MODEL_TASKS)[number];
 export type ModelTaskState = 'open' | 'early_access' | 'closed';
 export type ModelPrice = Record<string, number>;

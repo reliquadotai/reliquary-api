@@ -20,7 +20,7 @@
     "batch": "open",
     "eval": "open",
     "agentic": "open",
-    "rl_tinker": "open",
+    "rl_lora": "open",
     "rl_full": "early_access"
    },
    "prices": {
@@ -55,7 +55,7 @@
     "batch": "open",
     "eval": "open",
     "agentic": "open",
-    "rl_tinker": "early_access",
+    "rl_lora": "early_access",
     "rl_full": "early_access"
    },
    "prices": {
@@ -90,7 +90,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "early_access",
-    "rl_tinker": "closed",
+    "rl_lora": "closed",
     "rl_full": "early_access"
    },
    "prices": {}
@@ -114,7 +114,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "closed",
-    "rl_tinker": "early_access",
+    "rl_lora": "early_access",
     "rl_full": "closed"
    },
    "prices": {}
@@ -138,7 +138,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "closed",
-    "rl_tinker": "closed",
+    "rl_lora": "closed",
     "rl_full": "closed"
    },
    "prices": {}
@@ -162,7 +162,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "closed",
-    "rl_tinker": "closed",
+    "rl_lora": "closed",
     "rl_full": "closed"
    },
    "prices": {}
@@ -190,7 +190,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "early_access",
-    "rl_tinker": "closed",
+    "rl_lora": "closed",
     "rl_full": "closed"
    },
    "prices": {}
@@ -214,7 +214,7 @@
     "batch": "early_access",
     "eval": "early_access",
     "agentic": "closed",
-    "rl_tinker": "closed",
+    "rl_lora": "closed",
     "rl_full": "closed"
    },
    "prices": {}

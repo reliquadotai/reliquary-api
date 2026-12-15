@@ -51,7 +51,7 @@ test('public model and environment lists page with filters and never send a key'
   const seen = [];
   const model = {
     object: 'model', id: 'qwen3-8b', label: 'Qwen3 8B', architecture: 'Qwen3ForCausalLM', params_b: { total: 8.2, active: 8.2 },
-    bases: [{ repo: 'Qwen/Qwen3-8B', revision: REVISION }], tasks: { batch: 'open', eval: 'open', agentic: 'closed', rl_tinker: 'early_access', rl_full: 'closed' },
+    bases: [{ repo: 'Qwen/Qwen3-8B', revision: REVISION }], tasks: { batch: 'open', eval: 'open', agentic: 'closed', rl_lora: 'early_access', rl_full: 'closed' },
     prices: { batch: { input_usd_per_mtok: 0.03, output_usd_per_mtok: 0.12 } },
   };
   const catalogEnv = { object: 'environment', id: 'gsm8k', source: 'catalog', name: 'gsm8k', kind: 'single_turn', uses: ['batch', 'eval'], planned_uses: [], batch: { pinned: null, catalog: [] } };
