@@ -39,6 +39,7 @@ test('batch-generation skills discover models and environments on their own rout
     assert.ok(routes.includes('GET /api/v1/models') && routes.includes('GET /api/v1/environments'), id);
     assert.ok(skill.mcpTools.includes('reliquary_models') && skill.mcpTools.includes('reliquary_environments'), id);
   }
+  assert.ok(OFFICIAL_SKILLS.find(s => s.id === 'reliquary-batch-files').mcpTools.includes('reliquary_batch_input_files'));
   const text = JSON.stringify(OFFICIAL_SKILLS);
   assert.doesNotMatch(text, /catalog lists no models/);
   assert.doesNotMatch(text, /Resources\/training/);
