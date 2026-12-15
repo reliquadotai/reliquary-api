@@ -50,7 +50,7 @@ test('batch-generation skills discover models and environments on their own rout
 test('public model and environment lists page with filters and never send a key', async () => {
   const seen = [];
   const model = {
-    object: 'model', id: 'qwen3-8b', label: 'Qwen3 8B', architecture: 'Qwen3ForCausalLM', params_b: 8,
+    object: 'model', id: 'qwen3-8b', label: 'Qwen3 8B', architecture: 'Qwen3ForCausalLM', params_b: { total: 8.2, active: 8.2 },
     bases: [{ repo: 'Qwen/Qwen3-8B', revision: REVISION }], tasks: { batch: 'open', eval: 'open', agentic: 'closed', rl_tinker: 'early_access', rl_full: 'closed' },
     prices: { batch: { input_usd_per_mtok: 0.03, output_usd_per_mtok: 0.12 } },
   };
@@ -80,10 +80,43 @@ test('public model and environment lists page with filters and never send a key'
   await assert.rejects(client.models({ task: 'batch' }));
   assert.equal(seen.length, 3);
   assert.throws(() => parseModelList(page([{ ...model, tasks: { batch: 'maybe' } }])));
-  assert.throws(() => parseModelList(page([{ ...model, bases: [{ repo: 'Qwen/Qwen3-8B', revision: 'main' }] }])));
+  assert.throws(() => parseModelList(page([{ ...model, params_b: 8 }])));
+  assert.throws(() => parseModelList(page([{ ...model, params_b: { total: 8 } }])));
+  assert.throws(() => parseModelList(page([{ ...model, bases: [{ repo: 'Qwen/Qwen3-8B', revision: '' }] }])));
+  // The registry pins any non-empty revision, not only a 40-hex sha.
+  assert.equal(parseModelList(page([{ ...model, bases: [{ repo: 'Qwen/Qwen3-8B', revision: 'abc' }] }])).data[0].bases[0].revision, 'abc');
+  assert.equal(parseEnvironmentList(page([{ ...version, kind: null }])).data[0].kind, null);
+  assert.throws(() => parseEnvironmentList(page([{ ...version, kind: 7 }])));
   assert.throws(() => parseEnvironmentList(page([{ ...version, id: 'customer:bad' }])));
   assert.throws(() => parseEnvironmentList(page([{ ...catalogEnv, source: 'other' }])));
   assert.throws(() => parseEnvironmentList({ object: 'list', data: [], has_more: true, next_cursor: null }));
+});
+
+// Pages the platform's own handlers served (modelListApi over scripts/fixtures/models-v1.json, environmentsApi over
+// a migrated D1 with a kind-less catalog version), captured from a Miniflare run of the platform worker.
+test('real platform model and environment pages parse whole', async () => {
+  const models = await json('./fixtures/models-v1-page.json');
+  const parsed = parseModelList(models);
+  assert.equal(parsed.data.length, models.data.length);
+  assert.ok(parsed.data.length > 1);
+  assert.deepEqual(parsed.data[0].params_b, { total: 9, active: 9 });
+  assert.ok(parsed.data.some(m => m.params_b.active < m.params_b.total), 'an MoE family');
+  assert.ok(parsed.data.some(m => Object.keys(m.prices).length === 0), 'a family with no price row');
+  assert.deepEqual(parsed.data.map(m => m.id), models.data.map(m => m.id));
+  // Exactly as modelListApi emits it, through the public client.
+  const client = createPublicClient({ fetch: async url =>
+    Response.json(url.pathname === '/api/v1/models' ? models : await json('./fixtures/environments-v1-page.json')) });
+  assert.deepEqual((await client.models()).data, parsed.data);
+  const envs = await client.environments();
+  const sent = await json('./fixtures/environments-v1-page.json');
+  assert.equal(envs.data.length, sent.data.length);
+  const kindless = envs.data.filter(e => e.kind === null);
+  assert.equal(kindless.length, 1);
+  assert.ok(isCustomerEnvId(kindless[0].id));
+  assert.equal(kindless[0].source, 'catalog');
+  assert.ok(envs.data.some(e => e.source === 'customer' && e.kind === 'agentic'));
+  assert.ok(envs.data.some(e => e.source === 'catalog' && !e.id.startsWith('customer:')));
+  assert.deepEqual(envs.data, sent.data);
 });
 
 test('the batch file list pages with limit and cursor', async () => {
