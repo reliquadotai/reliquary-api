@@ -97,6 +97,16 @@ export type FileEvaluation = {
   /** envs holds one entry named after the grader; null unless graded. */
   summary: EvaluationSummary | null;
 };
+/** A customer environment version id, as the platform lists and stores it. */
+export const CUSTOMER_ENV_ID = /^customer:[A-Za-z0-9-]{1,128}\/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$/;
+export const isCustomerEnvId = (v: unknown): v is string => typeof v === 'string' && CUSTOMER_ENV_ID.test(v);
+/** An evaluation on a customer environment version: graded by that version (`grader` is its id). */
+export type CustomerEnvEvaluation = Omit<FileEvaluation, 'grader'> & { grader: string };
+/** An order on a customer environment's rows: a file order that names the version instead of a file. */
+type CustomerEnvIdentity = Omit<FileIdentity, 'input_file_id' | 'evaluation'> & {
+  env: string;
+  evaluation?: CustomerEnvEvaluation;
+};
 type CatalogIdentity = { source: string };
 type PinnedIdentity = {
   revision: string;
@@ -173,7 +183,11 @@ type OrderFields = {
   billing: BatchBilling;
 };
 export type BatchOrder = OrderFields &
-  ((BatchConfiguration & (CatalogIdentity | PinnedIdentity)) | (FileConfiguration & FileIdentity));
+  (
+    | (BatchConfiguration & (CatalogIdentity | PinnedIdentity))
+    | (FileConfiguration & FileIdentity)
+    | (FileConfiguration & CustomerEnvIdentity)
+  );
 export type BatchDeliveryFile = { name: string; size: number; sha256: string | null; url: string };
 export type BatchOrderDetail = BatchOrder & {
   refunded_usd: number;
@@ -251,17 +265,19 @@ const outputFormat = (v: unknown): BatchOutputFormat | undefined => {
   if (!BATCH_OUTPUT_FORMATS.includes(v as BatchOutputFormat)) fail();
   return v as BatchOutputFormat;
 };
-function fileIdentity(v: Record<string, unknown>): FileConfiguration & FileIdentity {
+function fileIdentity(v: Record<string, unknown>): FileConfiguration & FileIdentity;
+function fileIdentity(v: Record<string, unknown>, by: 'env'): FileConfiguration & Omit<CustomerEnvIdentity, 'evaluation'>;
+function fileIdentity(v: Record<string, unknown>, by: 'file' | 'env' = 'file') {
   if (
     !text(v['model'], 194) ||
     !MODEL_REPO.test(v['model']) ||
     v['model'].includes('..') ||
     typeof v['revision'] !== 'string' ||
     !/^[0-9a-f]{40}$/.test(v['revision']) ||
-    typeof v['input_file_id'] !== 'string' ||
-    !FILE_ID.test(v['input_file_id']) ||
+    (by === 'file'
+      ? typeof v['input_file_id'] !== 'string' || !FILE_ID.test(v['input_file_id']) || Object.hasOwn(v, 'env')
+      : !isCustomerEnvId(v['env']) || Object.hasOwn(v, 'input_file_id')) ||
     Object.hasOwn(v, 'source') ||
-    Object.hasOwn(v, 'env') ||
     !integer(v['prompt_count'], 1, 1_000_000) ||
     !integer(v['samples_per_prompt'], 1, 64) ||
     !integer(v['max_new_tokens'], 1, 131_072) ||
@@ -283,7 +299,7 @@ function fileIdentity(v: Record<string, unknown>): FileConfiguration & FileIdent
     max_new_tokens: v['max_new_tokens'] as number,
     ...(v['thinking'] !== undefined ? { thinking: v['thinking'] as boolean } : {}),
     revision: v['revision'] as string,
-    input_file_id: v['input_file_id'] as string,
+    ...(by === 'file' ? { input_file_id: v['input_file_id'] as string } : { env: v['env'] as string }),
     sampling: parseFileSampling(v['sampling']),
     ...(format ? { output_format: format } : {}),
     ...(v['gpu_count'] !== undefined ? { gpu_count: v['gpu_count'] as number } : {}),
@@ -296,7 +312,9 @@ const grader = (v: unknown): FileGrader => {
   return v as FileGrader;
 };
 /** order.evaluation of an evaluation on a file. */
-export function parseFileEvaluation(value: unknown): FileEvaluation {
+export function parseFileEvaluation(value: unknown): FileEvaluation;
+export function parseFileEvaluation(value: unknown, by: 'env'): CustomerEnvEvaluation;
+export function parseFileEvaluation(value: unknown, by: 'file' | 'env' = 'file'): FileEvaluation | CustomerEnvEvaluation {
   if (
     !record(value) ||
     !['pending', 'graded', 'ungraded'].includes(value['status'] as string) ||
@@ -313,7 +331,7 @@ export function parseFileEvaluation(value: unknown): FileEvaluation {
     }
   }
   return {
-    grader: grader(value['grader']),
+    grader: by === 'env' ? (isCustomerEnvId(value['grader']) ? value['grader'] : fail()) : grader(value['grader']),
     status: value['status'] as FileEvaluation['status'],
     complete: value['complete'] as boolean | null,
     summary,
@@ -328,12 +346,18 @@ function fileQuoteEvaluation(v: Record<string, unknown>): Pick<FileBatchQuote, '
   if (v['purpose'] !== 'eval') fail();
   return { purpose: 'eval', grader: grader(v['grader']) };
 }
-function fileOrderEvaluation(v: Record<string, unknown>): Pick<FileIdentity, 'purpose' | 'evaluation'> {
+function fileOrderEvaluation(v: Record<string, unknown>): Pick<FileIdentity, 'purpose' | 'evaluation'>;
+function fileOrderEvaluation(v: Record<string, unknown>, by: 'env'): Pick<CustomerEnvIdentity, 'purpose' | 'evaluation'>;
+function fileOrderEvaluation(
+  v: Record<string, unknown>,
+  by: 'file' | 'env' = 'file',
+): Pick<FileIdentity | CustomerEnvIdentity, 'purpose' | 'evaluation'> {
   if (v['purpose'] === undefined || v['purpose'] === 'batch') {
     if (v['evaluation'] !== undefined && v['evaluation'] !== null) fail();
     return {};
   }
-  return { purpose: 'eval', evaluation: parseFileEvaluation(v['evaluation']) };
+  if (v['purpose'] !== 'eval') fail();
+  return { purpose: 'eval', evaluation: by === 'env' ? parseFileEvaluation(v['evaluation'], 'env') : parseFileEvaluation(v['evaluation']) };
 }
 function preview(value: unknown): FilePreviewLine[] {
   if (!Array.isArray(value) || value.length > 10) fail();
@@ -525,7 +549,9 @@ export function parseGenerationOrder(value: unknown): GenerationOrder {
   return {
     ...(Object.hasOwn(value, 'input_file_id')
       ? { ...fileIdentity(value), ...fileOrderEvaluation(value) }
-      : { ...configuration(value), ...identity(value) }),
+      : isCustomerEnvId(value['env'])
+        ? { ...fileIdentity(value, 'env'), ...fileOrderEvaluation(value, 'env') }
+        : { ...configuration(value), ...identity(value) }),
     object: 'batch' as const,
     id: value['id'] as string,
     status: value['status'] as BatchOrderStatus,

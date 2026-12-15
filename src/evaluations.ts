@@ -1,6 +1,6 @@
 import { GenerationApiError, type FileRange, type GenerationJsonTransport, type GenerationRequest, MAX_FILE_CHUNK_BYTES } from './generation.js';
 import { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
-import { parseListPage, type ListPage } from './batch-orders.js';
+import { isCustomerEnvId, parseListPage, type ListPage } from './batch-orders.js';
 import { orderQueueFields, quoteCapacityFields, type QuoteCapacity } from './order-capacity.js';
 export { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
 
@@ -60,8 +60,8 @@ const list = (v: unknown, max: number): unknown[] => Array.isArray(v) && v.lengt
 const nullable = <T>(v: unknown, parse: (value: unknown) => T): T | null => v == null ? null : parse(v);
 const id = (v: unknown): string => /^[\w-]{1,64}$/.test(text(v, 64)) ? v as string : fail();
 const setId = (v: unknown): string => /^[\w.-]{1,128}$/.test(text(v, 128)) ? v as string : fail();
-// Environment ids such as verifiers:aime25 (the service accepts \w[\w.:-]{0,63}).
-const envId = (v: unknown): string => /^\w[\w.:-]{0,63}$/.test(text(v, 64)) ? v as string : fail();
+// Environment ids such as verifiers:aime25 (the service accepts \w[\w.:-]{0,63}), or a customer version.
+const envId = (v: unknown): string => /^\w[\w.:-]{0,63}$/.test(text(v, 300)) || isCustomerEnvId(v) ? v as string : fail();
 const digest = (v: unknown): string => /^[a-f0-9]{64}$/.test(text(v, 64)) ? v as string : fail();
 const time = (v: unknown): string => Number.isFinite(Date.parse(text(v, 40))) ? v as string : fail();
 const unique = <T>(items: T[], key: (item: T) => string): T[] => new Set(items.map(key)).size === items.length ? items : fail();

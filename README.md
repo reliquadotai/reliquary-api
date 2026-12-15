@@ -75,9 +75,9 @@ The package version, each wire protocol and the artifact installed by a consumer
 
 For SDK use, copy the reviewed `reliquary-api-0.14.0.tgz` into the consuming project as `vendor/api-client-0.14.0.tgz`, then run `npm install --save-exact ./vendor/api-client-0.14.0.tgz` there. Keep its manifest and lockfile together so the version and integrity pin agree. No public registry is required. The clients, CLI and examples require Node.js 22 or later. The checkpoint helper retains up to 24 fixed-set requests under one aggregate approval and polls pending orders every 30 seconds; verified reports use digest-pinned sidecars.
 
-Generation contract 0.4.0 moves batches to `/api/v1/batches` and reads the v1 list, object and catalogue shapes. Release 0.14.0 removes the Affine, SFT-training and job helpers from the package root and from the CLI; `@reliquary/api/jobs` stays as a subpath for the platform's own job fleet. Evaluations contract 0.3.0 names the `object` field of the catalogue and the webhook-secret answer and documents the optional `Idempotency-Key` on quotes and webhook-secret. Environment objects name their provenance `upstream` (it was `source`; `source` is now `catalog` or `customer`). Generation contract 0.3.0 added evaluations on a customer's file (the `grader` quote field, `purpose`/`grader` on the quote, `evaluation` and `purpose` on the order, `pricing.grading_fee_usd`), the file quote's `architecture`, `gpu_count`, `thinking`, `verification` and `seed`, the processed file's `sha256`, the file list's `object` and the catalogue's `architectures`. Evaluations contract 0.2.0 adds `verification` to forced-draw quotes and orders. The new OpenAI-compatible Batch contract 0.1.0 (`@reliquary/api/openai-batch/openapi`) describes `/api/openai/v1/files` and `/api/openai/v1/batches` for the official OpenAI SDKs; this package has no client for it. Jobs retains the wire version listed above. The bounded evaluation transport now rejects the HTTP-only webhook-secret rotation path. Direct generation/evaluation transport mutations classify HTTP 408 as `outcome_unknown`, preserving the original key and response diagnostics without retrying.
+Generation contract 0.4.0 moves batches to `/api/v1/batches` and reads the v1 list, object and catalogue shapes. Release 0.14.0 drops the retired helpers from the package root and the CLI; `@reliquary/api/jobs` stays as a subpath for the platform's own job fleet. `createPublicClient().models()` and `.environments({ source, task })` read the paged public lists `GET /api/v1/models` and `GET /api/v1/environments`, which name the models and the sources or environments a quote accepts (the batch catalogue keeps only ordering state and limits). `createBatchFileClient(transport).list({ limit, cursor })` pages the file list. Batch and evaluation order lists accept orders on customer environment versions (`customer:<account>/<name>@<sha256>`). Evaluations contract 0.3.0 names the `object` field of the catalogue and the webhook-secret answer and documents the optional `Idempotency-Key` on quotes and webhook-secret. Environment objects name their provenance `upstream` (it was `source`; `source` is now `catalog` or `customer`). Generation contract 0.4.0 also pages `GET /api/v1/files` (`limit`, `cursor`, `has_more`, `next_cursor`). Evaluations on a customer's file carry `purpose` and `grader` on the quote and `purpose` and `evaluation` on the order. Evaluations contract 0.2.0 adds `verification` to forced-draw quotes and orders. The new OpenAI-compatible Batch contract 0.1.0 (`@reliquary/api/openai-batch/openapi`) describes `/api/openai/v1/files` and `/api/openai/v1/batches` for the official OpenAI SDKs; this package has no client for it. Jobs retains the wire version listed above. The bounded evaluation transport now rejects the HTTP-only webhook-secret rotation path. Direct generation/evaluation transport mutations classify HTTP 408 as `outcome_unknown`, preserving the original key and response diagnostics without retrying.
 
-Public run monitoring is available through `createPublicClient().read("runs")` and `.run(publishedId?)`; results retain the upstream envelope, source clocks, unavailable states, nulls and metric meanings. The CLI supports the same stored telemetry reads without credentials. This is a bounded public-read helper, not a generated monitoring OpenAPI or typed training orchestration SDK. Account/key management, worker protocols and training orchestration keep their separately scoped HTTP contracts and native operator boundaries.
+Public run monitoring is available through `createPublicClient().read("runs")` and `.run(publishedId?)`; results retain the upstream envelope, source clocks, unavailable states, nulls and metric meanings. The CLI supports the same stored telemetry reads without credentials. This is a bounded public-read helper, not a generated monitoring OpenAPI. Account/key management and worker protocols keep their separately scoped HTTP contracts and native operator boundaries.
 
 ## Generation
 
@@ -90,7 +90,7 @@ curl --fail-with-body --silent --show-error https://api.reliqua.ai/api/v1/batche
 After installing the reviewed package, the equivalent client request is:
 
 ```ts
-import { createGenerationClient, createGenerationTransport } from '@reliquary/api';
+import { createGenerationClient, createGenerationTransport, createPublicClient } from '@reliquary/api';
 
 const transport = createGenerationTransport({
   origin: 'https://api.reliqua.ai',
@@ -100,14 +100,17 @@ const generation = createGenerationClient(transport.request);
 const catalog = await generation.catalog();
 // catalog.architectures: the config.json architectures[0] values pinned-model, Batch and evaluation
 // quotes accept (null until the platform has read the list).
+const publicReads = createPublicClient();
+const models = await publicReads.models({ limit: 100 }); // tasks.batch: open, early_access or closed
+const sources = await publicReads.environments({ task: 'batch', limit: 100 }); // follow next_cursor
 ```
 
-To inspect owned history without creating work, call `await generation.orders()` and then `await generation.detail(ownedOrderId)` with an ID from `data` of that page. To request a quote, select an exact model ID and one of that model's source IDs from the returned catalogue:
+To inspect owned history without creating work, call `await generation.orders()` and then `await generation.detail(ownedOrderId)` with an ID from `data` of that page. To request a quote, select an exact model ID whose `tasks.batch` is open from `models()` and a source ID from `environments({ task: 'batch' })`:
 
 ```ts
 const quote = await generation.quote({
-  model: 'MODEL_ID_FROM_CATALOG',
-  source: 'SOURCE_ID_FROM_THAT_MODEL',
+  model: 'MODEL_ID_FROM_MODELS',
+  source: 'SOURCE_ID_FROM_ENVIRONMENTS',
   prompt_count: 1,
   samples_per_prompt: 1,
   max_new_tokens: 128,
@@ -116,9 +119,9 @@ const quote = await generation.quote({
 console.log({ quoteId: quote.id, priceUsd: quote.price_usd, expiresAt: quote.expires_at });
 ```
 
-Replace the two identifiers with reviewed catalogue values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`; see the [generation schema examples](contracts/generation.openapi.json).
+Replace the two identifiers with reviewed listed values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`; see the [generation schema examples](contracts/generation.openapi.json).
 
-The client provides `catalog`, `quote`, `create`, `list`, `detail`, `cancel` and `downloadPath`. Public catalogue reads need no key. An approved account reviews the quote's configuration, price and expiry before explicitly calling `create(quoteId, originalRequestKey)`. Preserve that quote and its 16–80 character `Idempotency-Key` if the result is ambiguous. The transport never retries mutations automatically. Cancellation can remain asynchronous; read the resulting order state.
+The client provides `catalog`, `quote`, `create`, `orders`, `detail`, `cancel` and `downloadPath`. Public catalogue, model and environment reads need no key. An approved account reviews the quote's configuration, price and expiry before explicitly calling `create(quoteId, originalRequestKey)`. Preserve that quote and its 16–80 character `Idempotency-Key` if the result is ambiguous. The transport never retries mutations automatically. Cancellation can remain asynchronous; read the resulting order state.
 
 Browser callers reuse their existing same-origin session transport:
 
@@ -153,7 +156,7 @@ const files = await downloadDelivery(transport, await generation.detail(order.id
 
 `downloadDelivery` writes `<directory>/<delivery id>/<file>`, resumes a partial file by `Range`, and checks each file's size and verifies its sha256 when supplied by the order. It preserves existing completed files, reuses matching files, and refuses links or special-file destinations. Downloaded bytes with a mismatching digest stay outside the final filename; `.rejected` is used when available without replacing an existing file. New directories and files have owner-only permissions. Use a directory you control and do not replace its entries concurrently; hostile shared destinations are unsupported. Resume uploads with the same unchanged source and file id.
 
-Outputs are `output-*.jsonl` (OpenAI batch output lines) or `part-*.parquet`, `errors-*.jsonl` and `report.json` (verification and billing basis). `createBatchFileClient(transport)` exposes the file routes directly (`create`, `putPart`, `complete`, `get`, `list`); a processed file carries its `sha256` (null until the platform has read a file uploaded in parts). The quote names the model's `architecture`, the `gpu_count` of the node that verifies it, `verification: 'draw'` and the lines' `seed`.
+Outputs are `output-*.jsonl` (OpenAI batch output lines) or `part-*.parquet`, `errors-*.jsonl` and `report.json` (verification and billing basis). `createBatchFileClient(transport)` exposes the file routes directly (`create`, `putPart`, `complete`, `get`, `list`); a processed file carries its `sha256` (null until the platform has read a file uploaded in parts). `list({ limit, cursor })` returns one page, newest first; pass `next_cursor` back as `cursor` while `has_more` is true. The quote names the model's `architecture`, the `gpu_count` of the node that verifies it, `verification: 'draw'` and the lines' `seed`.
 
 To evaluate a model on your own questions, give every line a top-level `reference` (the expected answer, at most 4,096 characters) and quote with a `grader`, `boxed_math_v1` or `exact_match_v1` (`FILE_GRADERS`):
 

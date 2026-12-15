@@ -2274,7 +2274,7 @@
           "Customer batch files"
         ],
         "operationId": "keyListFiles",
-        "summary": "List recent batch files",
+        "summary": "List batch files",
         "security": [
           {
             "workspaceKey": []
@@ -2282,10 +2282,16 @@
         ],
         "x-audience": "workspace-api-key",
         "x-required-api-key-scope": "orders:write",
-        "description": "The 100 most recent owned batch files.",
+        "description": "Owned batch files, newest first, one page at a time: pass next_cursor back as cursor until has_more is false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/FilePurpose"
+          },
+          {
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
           }
         ],
         "responses": {
@@ -4172,6 +4178,9 @@
           },
           {
             "$ref": "#/components/schemas/FileOrder"
+          },
+          {
+            "$ref": "#/components/schemas/CustomerEnvOrder"
           }
         ],
         "description": "API-key projection omits browser billing. Do not synthesize a finance receipt from its price/refund fields."
@@ -4625,11 +4634,25 @@
             "items": {
               "$ref": "#/components/schemas/BatchFile"
             }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[A-Za-z0-9_.=~-]+$"
           }
         },
         "required": [
           "object",
-          "data"
+          "data",
+          "has_more",
+          "next_cursor"
         ],
         "additionalProperties": false
       },
@@ -5040,6 +5063,106 @@
           ]
         }
       },
+      "CustomerEnvOrder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrderBase"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "model": {
+                "type": "string",
+                "maxLength": 194,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "env": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^customer:[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$",
+                "description": "The customer environment version whose rows the order runs on."
+              },
+              "prompt_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "samples_per_prompt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "max_new_tokens": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 131072
+              },
+              "sampling": {
+                "$ref": "#/components/schemas/FileSampling"
+              },
+              "output_format": {
+                "enum": [
+                  "parquet",
+                  "openai_jsonl"
+                ]
+              },
+              "gpu_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "verification": {
+                "const": "draw"
+              },
+              "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "purpose": {
+                "const": "eval",
+                "description": "Present on evaluations only, with evaluation."
+              },
+              "evaluation": {
+                "$ref": "#/components/schemas/CustomerEnvEvaluation"
+              }
+            },
+            "required": [
+              "model",
+              "revision",
+              "env",
+              "sampling"
+            ],
+            "dependentRequired": {
+              "purpose": [
+                "evaluation"
+              ],
+              "evaluation": [
+                "purpose"
+              ]
+            },
+            "description": "An order on a customer environment version's rows: a file order that names the version (env) instead of a file. An evaluation is graded by that version."
+          }
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "source"
+              ]
+            },
+            {
+              "required": [
+                "input_file_id"
+              ]
+            }
+          ]
+        }
+      },
       "FileGrader": {
         "enum": [
           "boxed_math_v1",
@@ -5366,6 +5489,47 @@
         "properties": {
           "grader": {
             "$ref": "#/components/schemas/FileGrader"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "graded",
+              "ungraded"
+            ]
+          },
+          "complete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvaluationSummary"
+              }
+            ]
+          }
+        },
+        "required": [
+          "grader",
+          "status",
+          "complete",
+          "summary"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerEnvEvaluation": {
+        "type": "object",
+        "description": "An evaluation on a customer environment version, graded by that version: grader is its id. Otherwise as FileEvaluation.",
+        "properties": {
+          "grader": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^customer:[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$"
           },
           "status": {
             "enum": [
@@ -6013,7 +6177,9 @@
                 "parts": 3
               }
             }
-          ]
+          ],
+          "has_more": false,
+          "next_cursor": null
         }
       },
       "fileEvaluationQuoteInput": {

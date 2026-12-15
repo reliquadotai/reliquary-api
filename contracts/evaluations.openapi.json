@@ -1946,9 +1946,17 @@
           "env": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^\\w[\\w.:-]{0,63}$",
-            "description": "Environment id from the catalog, such as verifiers:aime25."
+            "maxLength": 300,
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^\\w[\\w.:-]{0,63}$"
+              },
+              {
+                "pattern": "^customer:[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$"
+              }
+            ],
+            "description": "Environment id from the catalog, such as verifiers:aime25, or a customer environment version customer:<account>/<name>@<sha256>."
           },
           "set_id": {
             "type": "string",
@@ -2485,8 +2493,16 @@
                 "env": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 64,
-                  "pattern": "^\\w[\\w.:-]{0,63}$"
+                  "maxLength": 300,
+                  "anyOf": [
+                    {
+                      "maxLength": 64,
+                      "pattern": "^\\w[\\w.:-]{0,63}$"
+                    },
+                    {
+                      "pattern": "^customer:[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$"
+                    }
+                  ]
                 },
                 "sets": {
                   "type": "array",

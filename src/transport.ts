@@ -56,7 +56,10 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
       [...url.searchParams.keys()].every(k => ['limit', 'cursor'].includes(k)) &&
       [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
       [...url.searchParams].every(([k, v]) => k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : /^[\w.=~-]{1,512}$/.test(v));
-    const fileList = !evaluation && method === 'GET' && url.pathname === '/api/v1/files' && url.search === '?purpose=batch';
+    const fileList = !evaluation && method === 'GET' && url.pathname === '/api/v1/files' && url.searchParams.get('purpose') === 'batch' &&
+      [...url.searchParams.keys()].every(k => ['purpose', 'limit', 'cursor'].includes(k)) &&
+      [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
+      [...url.searchParams].every(([k, v]) => k === 'purpose' || (k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : /^[A-Za-z0-9_.=~-]{1,512}$/.test(v)));
     const publicRead = url.pathname === (evaluation ? '/api/v1/evaluations/catalog' : '/api/v1/batches/catalog') && method === 'GET';
     const filteredList = evaluation && method === 'GET' && url.pathname === '/api/v1/evaluations' &&
       [...url.searchParams.keys()].every(k => ['quote_id', 'client_ref', 'limit', 'cursor'].includes(k)) &&

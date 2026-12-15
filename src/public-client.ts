@@ -1,11 +1,13 @@
 import { responseDiagnostics } from './error-diagnostics.js';
 import { parseProductInventory, parseBatchCatalog } from './product-inventory.js';
 import { GenerationApiError } from './generation.js';
+import { catalogueListQuery, parseEnvironmentList, parseModelList, type EnvironmentListInput, type ModelListInput } from './catalogue-lists.js';
 
 const paths = {
   health: '/api/health', readiness: '/api/ready', inventory: '/api/inventory',
   compute: '/api/compute/catalog', network: '/api/network',
   generation: '/api/v1/batches/catalog', evaluations: '/api/v1/evaluations/catalog',
+  models: '/api/v1/models', environments: '/api/v1/environments',
   monitoringHealth: '/api/monitoring/health', monitoringSnapshot: '/api/monitoring/snapshot',
   runs: '/api/monitoring/runs', run: '/api/monitoring/run',
 } as const;
@@ -23,11 +25,12 @@ export function createPublicClient(options: PublicClientOptions = {}) {
     throw new GenerationApiError('invalid_origin');
   const timeoutMs = options.timeoutMs ?? 15_000;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) throw new GenerationApiError('invalid_timeout');
-  const read = async (name: PublicRead, callerSignal?: AbortSignal, run?: string): Promise<Record<string, unknown>> => {
+  const read = async (name: PublicRead, callerSignal?: AbortSignal, run?: string, query?: URLSearchParams): Promise<Record<string, unknown>> => {
     if (!Object.hasOwn(paths, name)) throw new GenerationApiError('invalid_route');
     if (run !== undefined && (name !== 'run' || !/^[a-zA-Z0-9_.-]{1,128}$/.test(run) || run === '.' || run === '..')) throw new GenerationApiError('invalid_run');
     const url = new URL(paths[name], origin);
     if (run !== undefined) url.searchParams.set('run', run);
+    if (query !== undefined) for (const [k, v] of query) url.searchParams.set(k, v);
     const signal = callerSignal ? AbortSignal.any([callerSignal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let status: number | undefined;
     let diagnostics: ReturnType<typeof responseDiagnostics> = { requestId: undefined, retryAfterSeconds: undefined };
@@ -75,6 +78,12 @@ export function createPublicClient(options: PublicClientOptions = {}) {
     run: (run?: string, signal?: AbortSignal) => read('run', signal, run),
     inventory: async (signal?: AbortSignal) => parseProductInventory(await read('inventory', signal)),
     generation: async (signal?: AbortSignal) => parseBatchCatalog(await read('generation', signal)),
+    /** One page of the public model list (GET /api/v1/models): the families a quote can name, their open tasks and prices. */
+    models: async (input: ModelListInput = {}, signal?: AbortSignal) =>
+      parseModelList(await read('models', signal, undefined, catalogueListQuery(input))),
+    /** One page of the public environment list (GET /api/v1/environments), filtered by source and task. */
+    environments: async (input: EnvironmentListInput = {}, signal?: AbortSignal) =>
+      parseEnvironmentList(await read('environments', signal, undefined, catalogueListQuery(input, true))),
     compute: async (signal?: AbortSignal) => {
       const data = await read('compute', signal);
       if (!Array.isArray(data['offers']) || !Array.isArray(data['sources']) || data['offers'].length > 20_000 ||

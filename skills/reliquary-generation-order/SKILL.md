@@ -5,9 +5,9 @@ description: "Submit one exact generation quote after approval, preserving its c
 
 # Order an approved dataset
 
-> Not yet available: dataset generation from the catalog or an environment is not open yet (the generation catalog lists no models, sources or environments). To generate completions from your own prompts, use reliquary-batch-files.
+> Not yet available: dataset generation from a catalog source or an environment opens per model and environment, not for every account yet. Only a model whose tasks.batch is open on GET /api/v1/models and an environment or source listed by GET /api/v1/environments?task=batch can be quoted, and only while the batch catalogue ordering state is pilot. To generate completions from your own prompts, use reliquary-batch-files.
 
-Verify the current generation catalog and registered write tool. Obtain the full server quote; show its quote ID, selected inputs, maximum cost, expiry and limitations before the user approves execution.
+Verify the generation catalog ordering state and the registered write tool. Obtain the full server quote; show its quote ID, selected inputs, maximum cost, expiry and limitations before the user approves execution.
 
 After explicit approval of that exact unexpired quote, call reliquary_generation_order with quote_id, approveExecution:true and one stable caller-supplied idempotencyKey of 16-80 letters, digits, underscores or hyphens.
 
@@ -23,7 +23,7 @@ Supported interfaces: mcp, http. The lightweight `reliqua` CLI 0.14.0 supports p
 
 For MCP call `reliquary_connection` first, then use the task-relevant registered tools: `reliquary_generation_catalog`, `reliquary_generation_order`. A registered tool is not proof of a valid credential or enabled service. Mutation tools require the configured write setting and upstream scope; do not enable writes automatically.
 
-Required product corridors: orders. Owned HTTP requests use a Bearer workspace key. Resources/training read and write scopes are separate; owned generation/evaluation operations use the corresponding product-write scope even for reads. Keep credentials in the existing secret environment, never in chat or output.
+Required product corridors: orders. Owned HTTP requests use a Bearer workspace key. Owned generation/evaluation operations use the corresponding product-write scope even for reads. Keep credentials in the existing secret environment, never in chat or output.
 
 HTTP routes use https://api.reliqua.ai with the exact methods and paths below. Braced segments are identifiers returned by the owning resource, never guessed filenames or alternate session routes:
 

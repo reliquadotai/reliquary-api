@@ -311,7 +311,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
   {
     "id": "reliquary-generation-discover",
     "title": "Discover dataset generation",
-    "description": "Inspect qualified generation models, sources, environments, accepted model architectures and current ordering limits before requesting a dataset.",
+    "description": "Inspect the models, sources and environments a batch quote can name, the accepted model architectures and current ordering limits before requesting a dataset.",
     "prompt": "Which dataset generation sources and models can I use?",
     "category": "generation",
     "interfaces": [
@@ -327,15 +327,26 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       {
         "method": "GET",
         "path": "/api/v1/batches/catalog"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/models"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/environments"
       }
     ],
     "mcpTools": [
       "reliquary_connection",
-      "reliquary_generation_catalog"
+      "reliquary_generation_catalog",
+      "reliquary_models",
+      "reliquary_environments"
     ],
     "guidance": [
-      "Read reliquary_generation_catalog after connection discovery. Keep qualified catalog models/sources separate from pinned-model environments and their support limits.",
-      "Report ordering state, supported input choices, count/token limits and any mode restrictions. An empty or disabled catalog is a valid result; do not invent a model, environment, price or capacity.",
+      "Read reliquary_generation_catalog after connection discovery for the ordering state, count/token limits, sampling defaults and output formats. It does not list models, sources or environments.",
+      "Read reliquary_models (GET /api/v1/models) for the model families, their pinned bases, each task's state (open, early_access or closed; batch is the one for generation) and token prices, and reliquary_environments with task batch (GET /api/v1/environments?task=batch) for the sources and environments a batch quote accepts. Both are paged: follow next_cursor with the same filters, bound the traversal and say when coverage is incomplete.",
+      "Report ordering state, supported input choices, count/token limits and any mode restrictions. A disabled ordering state, or no model with batch open, is a valid result; do not invent a model, environment, price or capacity.",
       "For a model outside the catalog, explain that a public model requires an immutable revision and qualified environment before requesting a pinned quote. Discovery itself creates no quote or order.",
       "To answer which models can be used: architectures lists the model architectures (config.json architectures[0]) that pinned-model, Batch file and evaluation quotes accept; null means the platform has not read the list yet, not that nothing is supported. The model must also be a public, ungated Hugging Face repository with top-level safetensors weights, fit its context with the requested tokens and fit one node of up to 8 GPUs; only a quote confirms a specific model and revision."
     ],
@@ -357,7 +368,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "access": "approval-required",
     "state": "not-yet-available",
     "stateReason": "Requires orders authority and currently enabled qualified generation; quote creation does not launch execution.",
-    "availability": "Not yet available: dataset generation from the catalog or an environment is not open yet (the generation catalog lists no models, sources or environments). To generate completions from your own prompts, use reliquary-batch-files.",
+    "availability": "Not yet available: dataset generation from a catalog source or an environment opens per model and environment, not for every account yet. Only a model whose tasks.batch is open on GET /api/v1/models and an environment or source listed by GET /api/v1/environments?task=batch can be quoted, and only while the batch catalogue ordering state is pilot. To generate completions from your own prompts, use reliquary-batch-files.",
     "requiredScopes": [
       "orders"
     ],
@@ -367,6 +378,14 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
         "path": "/api/v1/batches/catalog"
       },
       {
+        "method": "GET",
+        "path": "/api/v1/models"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/environments"
+      },
+      {
         "method": "POST",
         "path": "/api/v1/batches/quotes"
       }
@@ -374,12 +393,14 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "mcpTools": [
       "reliquary_connection",
       "reliquary_generation_catalog",
+      "reliquary_models",
+      "reliquary_environments",
       "reliquary_generation_quote",
       "reliquary_generation_pinned_quote"
     ],
     "guidance": [
-      "Read the current generation catalog and confirm the orders-scoped corridor is configured. A quote is an authenticated write but does not order or reserve execution; the user's request to obtain an estimate authorizes only that quote.",
-      "Choose generation_quote for exact qualified catalog model/source values, or generation_pinned_quote for a public owner/model, full immutable 40-character commit and qualified environment. Collect prompt_count, samples_per_prompt, max_new_tokens and thinking; use only sampling fields supported by that mode.",
+      "Read the generation catalog for ordering state and limits, reliquary_models for a model whose tasks.batch is open and reliquary_environments (task batch) for the source or environment, and confirm the orders-scoped corridor is configured. A quote is an authenticated write but does not order or reserve execution; the user's request to obtain an estimate authorizes only that quote.",
+      "Choose generation_quote for an exact model and source id as listed, or generation_pinned_quote for a public owner/model, full immutable 40-character commit and qualified environment. Collect prompt_count, samples_per_prompt, max_new_tokens and thinking; use only sampling fields supported by that mode.",
       "Present the returned quote ID, exact selected inputs, maximum cost, currency, expiry and limitations. A quote refusal or unsupported model is a stopping point.",
       "Do not call generation_order, set approveExecution or spend while preparing an estimate. A later order needs approval of that exact still-valid quote."
     ],
@@ -400,7 +421,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     "access": "approval-required",
     "state": "not-yet-available",
     "stateReason": "Execution requires a fresh server quote, explicit approval, credits and current generation gates.",
-    "availability": "Not yet available: dataset generation from the catalog or an environment is not open yet (the generation catalog lists no models, sources or environments). To generate completions from your own prompts, use reliquary-batch-files.",
+    "availability": "Not yet available: dataset generation from a catalog source or an environment opens per model and environment, not for every account yet. Only a model whose tasks.batch is open on GET /api/v1/models and an environment or source listed by GET /api/v1/environments?task=batch can be quoted, and only while the batch catalogue ordering state is pilot. To generate completions from your own prompts, use reliquary-batch-files.",
     "requiredScopes": [
       "orders"
     ],
@@ -420,7 +441,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       "reliquary_generation_order"
     ],
     "guidance": [
-      "Verify the current generation catalog and registered write tool. Obtain the full server quote; show its quote ID, selected inputs, maximum cost, expiry and limitations before the user approves execution.",
+      "Verify the generation catalog ordering state and the registered write tool. Obtain the full server quote; show its quote ID, selected inputs, maximum cost, expiry and limitations before the user approves execution.",
       "After explicit approval of that exact unexpired quote, call reliquary_generation_order with quote_id, approveExecution:true and one stable caller-supplied idempotencyKey of 16-80 letters, digits, underscores or hyphens.",
       "The call may reserve or spend credits and enqueue work. Preserve the returned order identity and separate accepted/queued execution from delivery and billing settlement.",
       "For an ambiguous result, keep the exact quote and original request key. Do not silently retry, create a new key, batch purchases or order from an expired/different quote."

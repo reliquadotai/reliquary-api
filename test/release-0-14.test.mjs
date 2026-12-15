@@ -194,7 +194,7 @@ test('batch files carry their sha256 once processed and the list names its objec
   assert.equal(list.object, 'list');
   assert.equal(parseBatchFileList({ data: [native] }).object, 'list');
   assert.throws(() => parseBatchFileList({ object: 'batch', data: [] }));
-  valid('generation', 'BatchFileList', { object: 'list', data: [native] });
+  valid('generation', 'BatchFileList', { object: 'list', data: [native], has_more: false, next_cursor: null });
   invalid('generation', 'BatchFileList', { data: [native] });
   assert.equal(batchFileRequests().get(native.id).path, `/api/v1/files/${native.id}`);
 });

@@ -21,7 +21,7 @@ Supported interfaces: mcp, http. The lightweight `reliqua` CLI 0.14.0 supports p
 
 For MCP call `reliquary_connection` first, then use the task-relevant registered tools: `reliquary_batch_files`, `reliquary_batch_download`. A registered tool is not proof of a valid credential or enabled service. Mutation tools require the configured write setting and upstream scope; do not enable writes automatically.
 
-Required product corridors: orders. Owned HTTP requests use a Bearer workspace key. Resources/training read and write scopes are separate; owned generation/evaluation operations use the corresponding product-write scope even for reads. Keep credentials in the existing secret environment, never in chat or output.
+Required product corridors: orders. Owned HTTP requests use a Bearer workspace key. Owned generation/evaluation operations use the corresponding product-write scope even for reads. Keep credentials in the existing secret environment, never in chat or output.
 
 HTTP routes use https://api.reliqua.ai with the exact methods and paths below. Braced segments are identifiers returned by the owning resource, never guessed filenames or alternate session routes:
 

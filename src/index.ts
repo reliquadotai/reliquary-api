@@ -7,4 +7,5 @@ export * from './subnet-tasks.js';
 export * from './subnet-client.js';
 export * from './evaluations.js';
 export * from './public-client.js';
+export * from './catalogue-lists.js';
 export * from './developer-preview.js';
