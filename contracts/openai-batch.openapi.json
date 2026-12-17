@@ -4,7 +4,7 @@
   "info": {
     "title": "OpenAI-compatible Batch API",
     "version": "0.1.0",
-    "description": "OpenAI's Files and Batches routes over file orders, for the official OpenAI SDKs (base_url https://app.reliqua.ai/api/openai/v1) or plain HTTP. A batch is a dataset order on its input file, quoted and placed in one call, on a public Hugging Face model pinned at an exact commit; every sample follows the public seeded draw and is audited before delivery. Errors use OpenAI's shape. The native routes (generation contract: /api/v1/files and /api/v1/dataset-orders) serve the same orders and add quotes before ordering, uploads over 32 MiB, Parquet deliveries and evaluation scores. Contracts do not guarantee live ordering or capacity."
+    "description": "OpenAI's Files and Batches routes over file orders, for the official OpenAI SDKs (base_url https://app.reliqua.ai/api/openai/v1) or plain HTTP. A batch is a dataset order on its input file, quoted and placed in one call, on a public Hugging Face model pinned at an exact commit; every sample follows the public seeded draw and is audited before delivery. Errors use OpenAI's shape. The native routes (generation contract: /api/v1/files and /api/v1/batches) serve the same orders and add quotes before ordering, uploads over 32 MiB, Parquet deliveries and evaluation scores. Contracts do not guarantee live ordering or capacity."
   },
   "servers": [
     {
@@ -643,7 +643,7 @@
         ],
         "operationId": "openaiCreateBatch",
         "summary": "Create a batch",
-        "description": "Quotes the file and orders it in one call; the response is the batch object. The reserved price is charged from your balance; at delivery the completion-token part of unverified tokens is refunded. Send an Idempotency-Key so a retried request returns the same batch (the OpenAI SDK retries automatically: pass it with extra_headers). To see a price first without reserving anything, quote the file on POST /api/v1/dataset-orders/quotes.",
+        "description": "Quotes the file and orders it in one call; the response is the batch object. The reserved price is charged from your balance; at delivery the completion-token part of unverified tokens is refunded. Send an Idempotency-Key so a retried request returns the same batch (the OpenAI SDK retries automatically: pass it with extra_headers). To see a price first without reserving anything, quote the file on POST /api/v1/batches/quotes.",
         "security": [
           {
             "workspaceKey": []
@@ -1300,7 +1300,7 @@
               "boxed_math_v1",
               "exact_match_v1"
             ],
-            "description": "Makes the batch an evaluation: every line carries a top-level reference and each completion is graded against it. Scores are on the native order (GET /api/v1/dataset-orders/{order id}, order.evaluation)."
+            "description": "Makes the batch an evaluation: every line carries a top-level reference and each completion is graded against it. Scores are on the native batch (GET /api/v1/batches/{order id}, its evaluation field)."
           }
         }
       },
@@ -1360,7 +1360,7 @@
       },
       "Batch": {
         "type": "object",
-        "description": "The id is batch_{order id}; the native order is GET /api/v1/dataset-orders/{order id} (price_usd, refunded_usd, progress and, for an evaluation, evaluation).",
+        "description": "The id is batch_{order id}; the native batch is GET /api/v1/batches/{order id} (price_usd, refunded_usd, progress and, for an evaluation, evaluation).",
         "properties": {
           "id": {
             "type": "string",

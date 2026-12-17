@@ -46,7 +46,7 @@ test('twelve fixed sets retain one aggregate approval and poll pending orders ev
     return suite;
   });
   const config = { ...f.config, requests: suites.map(suite => suite.input), max_total_usd: 1.19 };
-  const quoteIds = suites.map(suite => suite.quote.quote_id), keys = [];
+  const quoteIds = suites.map(suite => suite.quote.id), keys = [];
   let quotes = 0, creates = 0, detailReads = 0;
   const client = createEvaluationClient(async (path, init = {}) => {
     if (path.endsWith('/catalog')) return { ...f.catalog, envs: [{ env: 'test', sets: suites.map(suite => suite.set) }] };
@@ -59,11 +59,11 @@ test('twelve fixed sets retain one aggregate approval and poll pending orders ev
       assert.deepEqual(approval.quote_ids, quoteIds); assert.equal(approval.max_total_usd, 1.2);
       assert.equal(quotes, 12, 'all quotes precede the first order POST');
       creates++; keys.push(init.headers['Idempotency-Key']);
-      return { evaluation: suites.find(suite => suite.quote.quote_id === JSON.parse(init.body).quote_id).order };
+      return suites.find(suite => suite.quote.id === JSON.parse(init.body).quote_id).order;
     }
-    if (path.includes('?')) return { evaluations: [] };
+    if (path.includes('?')) return { object: 'list', data: [], has_more: false, next_cursor: null };
     detailReads++;
-    return { evaluation: suites.find(suite => path.endsWith('/' + suite.order.id)).order };
+    return suites.find(suite => path.endsWith('/' + suite.order.id)).order;
   });
   const options = { journalPath, client, transport: { download: async () => assert.fail('pending orders have no report') }, credentialContext: context, waitSeconds: 0 };
   await assert.rejects(runCheckpointEvaluation(config, { ...options, confirm: true }), /cost ceiling/);
@@ -98,8 +98,8 @@ test('twelve large verified reports resume and export through bounded digest-pin
   const client = createEvaluationClient(async (path, init = {}) => {
     if (path.endsWith('/catalog')) return { ...suites[0].catalog, envs: [{ env: 'test', sets: suites.map(f => f.set) }] };
     if (path.endsWith('/quotes')) return suites.find(f => f.set.set_id === JSON.parse(init.body).envs[0].set_id).quote;
-    if (init.method === 'POST') return { evaluation: suites.find(f => f.quote.quote_id === JSON.parse(init.body).quote_id).order };
-    return { evaluation: suites.find(f => path.endsWith('/' + f.order.id)).order };
+    if (init.method === 'POST') return suites.find(f => f.quote.id === JSON.parse(init.body).quote_id).order;
+    return suites.find(f => path.endsWith('/' + f.order.id)).order;
   });
   const transport = { download: async (id, name, { offset, maxBytes }) => ({ bytes: Buffer.from(suites.find(f => f.order.id === id).reportJson).subarray(offset, offset + maxBytes) }) };
   const options = { journalPath, client, transport, credentialContext: context, waitSeconds: 0 };
@@ -132,7 +132,7 @@ test('missing, tampered or redirected reports preserve the original approval wit
   const client = createEvaluationClient(async (path, init = {}) => {
     if (path.endsWith('/catalog')) return f.catalog;
     if (path.endsWith('/quotes')) return f.quote;
-    return { evaluation: f.order };
+    return f.order;
   });
   const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
   await runCheckpointEvaluation(f.config, { ...options, confirm: true });
@@ -179,14 +179,14 @@ test('lost create acknowledgement restarts through exact owned receipt, without 
     if (path.endsWith('/catalog')) return f.catalog;
     if (path.endsWith('/quotes')) { quotes++; return f.quote; }
     if (init.method === 'POST') { creates++; keys.push(init.headers['Idempotency-Key']); placed = true; throw new TypeError('lost acknowledgement'); }
-    if (path.includes('?')) return { evaluations: placed ? [f.order] : [] };
-    return { evaluation: f.order };
+    if (path.includes('?')) return { object: 'list', data: placed ? [f.order] : [], has_more: false, next_cursor: null };
+    return f.order;
   });
   const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
   await assert.rejects(runCheckpointEvaluation(f.config, { ...options, confirm: true }), e => e.code === 'outcome_unknown');
   const retained = JSON.parse(await readFile(journalPath, 'utf8'));
   assert.equal(retained.entries[0].phase, 'confirmation_unresolved');
-  assert.equal(retained.entries[0].quote.quote_id, f.quote.quote_id);
+  assert.equal(retained.entries[0].quote.id, f.quote.id);
   assert.equal(retained.entries[0].request_key, keys[0]);
   const resumed = await runCheckpointEvaluation(f.config, options);
   assert.equal(resumed.entries[0].phase, 'delivered');
@@ -195,15 +195,36 @@ test('lost create acknowledgement restarts through exact owned receipt, without 
   assert.equal(creates, 1); assert.equal(quotes, 1);
 });
 
+test('a journal written before v1 (quote_id only) resumes through the same receipt', async t => {
+  const dir = await privateDirectory(t), journalPath = join(dir, 'state.private.json'), f = fixture();
+  let placed = false, creates = 0;
+  const client = createEvaluationClient(async (path, init = {}) => {
+    if (path.endsWith('/catalog')) return f.catalog;
+    if (path.endsWith('/quotes')) return f.quote;
+    if (init.method === 'POST') { creates++; placed = true; throw new TypeError('lost acknowledgement'); }
+    if (path.includes('?')) return { object: 'list', data: placed ? [f.order] : [], has_more: false, next_cursor: null };
+    return f.order;
+  });
+  const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
+  await assert.rejects(runCheckpointEvaluation(f.config, { ...options, confirm: true }), e => e.code === 'outcome_unknown');
+  const legacy = JSON.parse(await readFile(journalPath, 'utf8'));
+  for (const entry of legacy.entries) { entry.quote.quote_id = entry.quote.id; delete entry.quote.id; delete entry.quote.object; }
+  await writeFile(journalPath, JSON.stringify(legacy));
+  const resumed = await runCheckpointEvaluation(f.config, options);
+  assert.equal(resumed.entries[0].phase, 'delivered');
+  assert.equal(resumed.entries[0].quote.id, f.quote.id);
+  assert.equal(creates, 1);
+});
+
 test('unresolved confirmation never requotes or rekeys; failed authorization preserves it', async t => {
   const dir = await privateDirectory(t), journalPath = join(dir, 'state.private.json'), f = fixture();
   let creates = 0, forbidden = false; const bodies = [], keys = [];
   const client = createEvaluationClient(async (path, init = {}) => {
     if (path.endsWith('/catalog')) return f.catalog;
     if (path.endsWith('/quotes')) return f.quote;
-    if (path.includes('?')) { if (forbidden) throw new GenerationApiError('permission_required', 403); return { evaluations: [] }; }
-    if (init.method === 'POST') { creates++; bodies.push(init.body); keys.push(init.headers['Idempotency-Key']); if (creates === 1) throw new TypeError('transport lost'); return { evaluation: f.order }; }
-    return { evaluation: f.order };
+    if (path.includes('?')) { if (forbidden) throw new GenerationApiError('permission_required', 403); return { object: 'list', data: [], has_more: false, next_cursor: null }; }
+    if (init.method === 'POST') { creates++; bodies.push(init.body); keys.push(init.headers['Idempotency-Key']); if (creates === 1) throw new TypeError('transport lost'); return f.order; }
+    return f.order;
   });
   const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
   await assert.rejects(runCheckpointEvaluation(f.config, { ...options, confirm: true }));
@@ -217,7 +238,7 @@ test('unresolved confirmation never requotes or rekeys; failed authorization pre
 
 test('changed checkpoint, API credential or unapproved price cannot submit', async t => {
   const dir = await privateDirectory(t), journalPath = join(dir, 'state.private.json'), f = fixture(); let creates = 0;
-  const client = createEvaluationClient(async (path, init = {}) => { if (path.endsWith('/catalog')) return f.catalog; if (path.endsWith('/quotes')) return f.quote; if (init.method === 'POST') creates++; return { evaluations: [] }; });
+  const client = createEvaluationClient(async (path, init = {}) => { if (path.endsWith('/catalog')) return f.catalog; if (path.endsWith('/quotes')) return f.quote; if (init.method === 'POST') creates++; return { object: 'list', data: [], has_more: false, next_cursor: null }; });
   const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
   await runCheckpointEvaluation(f.config, options);
   await assert.rejects(runCheckpointEvaluation({ ...f.config, checkpoint_step: 11 }, { ...options, confirm: true }), /different checkpoint/);
@@ -232,16 +253,16 @@ test('zero-ceiling preparation can explicitly approve the same retained quote be
   const client = createEvaluationClient(async (path, init = {}) => {
     if (path.endsWith('/catalog')) return f.catalog;
     if (path.endsWith('/quotes')) { quotes++; return f.quote; }
-    if (path.includes('?')) return { evaluations: [] };
+    if (path.includes('?')) return { object: 'list', data: [], has_more: false, next_cursor: null };
     if (init.method === 'POST') { creates++; throw new TypeError('lost acknowledgement'); }
-    return { evaluation: f.order };
+    return f.order;
   });
   const options = { journalPath, client, transport: fileTransport(f), credentialContext: context, waitSeconds: 0 };
   await runCheckpointEvaluation({ ...f.config, max_total_usd: 0 }, options);
   assert.equal(creates, 0);
   await assert.rejects(runCheckpointEvaluation(f.config, { ...options, confirm: true }));
   const state = JSON.parse(await readFile(journalPath, 'utf8'));
-  assert.deepEqual(state.approval.quote_ids, [f.quote.quote_id]); assert.equal(state.approval.max_total_usd, 1);
+  assert.deepEqual(state.approval.quote_ids, [f.quote.id]); assert.equal(state.approval.max_total_usd, 1);
   await assert.rejects(runCheckpointEvaluation({ ...f.config, max_total_usd: 2 }, { ...options, confirm: true }), /original exact quote approval/);
   assert.equal(quotes, 1); assert.equal(creates, 1);
 });

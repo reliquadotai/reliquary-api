@@ -46,12 +46,12 @@ test('every published example validates against the schema of each operation tha
   }
 });
 
-test('contract versions and package exports describe release 0.12.0', () => {
-  assert.equal(pkg.version, '0.12.0');
-  assert.equal(DEVELOPER_PREVIEW.version, '0.12.0');
-  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.12.0.json');
-  assert.equal(contracts.generation.info.version, '0.3.0');
-  assert.equal(contracts.evaluations.info.version, '0.2.0');
+test('contract versions and package exports describe release 0.14.1', () => {
+  assert.equal(pkg.version, '0.14.1');
+  assert.equal(DEVELOPER_PREVIEW.version, '0.14.1');
+  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.14.1.json');
+  assert.equal(contracts.generation.info.version, '0.4.0');
+  assert.equal(contracts.evaluations.info.version, '0.3.0');
   assert.equal(contracts.openai.info.version, '0.1.0');
   assert.equal(pkg.exports['./openai-batch/openapi'], './contracts/openai-batch.openapi.json');
   assert.ok(pkg.files.includes('contracts'));
@@ -70,12 +70,16 @@ test('production catalogs validate against the contracts and keep architectures'
   invalid('generation', 'GenerationCatalog', { ...live, architectures: ['bad name'] });
   const { architectures: _omitted, ...withoutList } = live;
   invalid('generation', 'GenerationCatalog', withoutList);
-  assert.deepEqual(parseGenerationResponse('catalog', live).architectures, live.architectures);
+  assert.deepEqual(parseGenerationResponse('catalog', live, 'browser').architectures, live.architectures);
   const inventory = parseProductInventory({ schemaVersion: 1, revision: 'r1', fetchedAt: '2026-11-09T00:00:00Z', sources: [], objects: [], generation: live });
   assert.deepEqual(inventory.generation.architectures, live.architectures);
 
-  valid('evaluations', 'Catalog', production.evaluationCatalog);
-  const evaluations = parseEvaluationCatalog(production.evaluationCatalog);
+  valid('generation', 'BatchCatalog', example('generation', 'batchCatalog'));
+  assert.equal(parseGenerationResponse('catalog', example('generation', 'batchCatalog')).object, 'batch_catalog');
+
+  const recordedCatalog = { object: 'evaluation_catalog', ...production.evaluationCatalog };
+  valid('evaluations', 'Catalog', recordedCatalog);
+  const evaluations = parseEvaluationCatalog(recordedCatalog);
   assert.ok(evaluations.envs.some(env => env.sets.some(set => set.set_id === 'verifiers-aime25-r0-n30')));
 });
 
@@ -126,7 +130,9 @@ test('file quotes take an optional grader and keep the production quote fields',
 });
 
 test('file evaluation orders expose order.evaluation as recorded in production', () => {
-  const projection = production.fileEvaluationOrderProjection;
+  // Recorded before the rename: the delivery links name the v1 batches path today.
+  const recorded = production.fileEvaluationOrderProjection;
+  const projection = { ...recorded, deliveries: recorded.deliveries.map(d => ({ ...d, files: d.files.map(f => ({ ...f, url: f.url.replace('/api/v1/dataset-orders/', '/api/v1/batches/') })) })) };
   valid('generation', 'FileEvaluation', projection.evaluation);
   for (const delivery of projection.deliveries) valid('generation', 'KeyDelivery', delivery);
   const evaluation = parseFileEvaluation(projection.evaluation);
@@ -137,14 +143,14 @@ test('file evaluation orders expose order.evaluation as recorded in production',
   // The remaining fields as worker/dataset-any.ts anyOrderPayload writes them for a file order.
   const id = projection.deliveries[0].delivery_id.slice(3);
   const order = {
-    id, model: 'Qwen/Qwen3-8B', revision: REVISION, input_file_id: production.openaiEvaluationFile.id, output_format: 'openai_jsonl',
+    object: 'batch', id, model: 'Qwen/Qwen3-8B', revision: REVISION, input_file_id: production.openaiEvaluationFile.id, output_format: 'openai_jsonl',
     verification: 'draw', seed: 7, gpu_count: 1, prompt_count: 2, samples_per_prompt: 1, max_new_tokens: 64, thinking: false,
     sampling: { temperature: 0.6, top_p: 0.95, top_k: 20, max_tokens: 64, seed: 7, n: 1 }, cancel_requested: false,
     needs_attention: false, progress: null, created_at: '2026-11-09T11:43:31.000Z', updated_at: '2026-11-09T11:55:51.000Z',
     finished_at: '2026-11-09T11:55:51.000Z', purpose: 'eval', ...projection,
   };
-  valid('generation', 'KeyOrderResponse', { order });
-  const parsed = parseGenerationOrderResponse({ order });
+  valid('generation', 'KeyOrderResponse', order);
+  const parsed = parseGenerationOrderResponse(order);
   assert.equal(parsed.purpose, 'eval');
   assert.deepEqual(parsed.evaluation, evaluation);
   assert.equal(parsed.gpu_count, 1);
@@ -167,10 +173,10 @@ test('file evaluation orders expose order.evaluation as recorded in production',
     { ...projection.evaluation, complete: 'yes' },
     { ...projection.evaluation, summary: { ...projection.evaluation.summary, macro: null } },
   ]) assert.throws(() => parseFileEvaluation(broken));
-  assert.throws(() => parseGenerationOrderResponse({ order: { ...order, evaluation: undefined } }));
-  assert.throws(() => parseGenerationOrderResponse({ order: { ...order, purpose: undefined } }));
+  assert.throws(() => parseGenerationOrderResponse({ ...order, evaluation: undefined }));
+  assert.throws(() => parseGenerationOrderResponse({ ...order, purpose: undefined }));
   const { purpose: _purpose, evaluation: _evaluation, ...batchOrder } = order;
-  assert.ok(!Object.hasOwn(parseGenerationOrderResponse({ order: batchOrder }), 'evaluation'));
+  assert.ok(!Object.hasOwn(parseGenerationOrderResponse(batchOrder), 'evaluation'));
 });
 
 test('batch files carry their sha256 once processed and the list names its object', async () => {
@@ -188,7 +194,7 @@ test('batch files carry their sha256 once processed and the list names its objec
   assert.equal(list.object, 'list');
   assert.equal(parseBatchFileList({ data: [native] }).object, 'list');
   assert.throws(() => parseBatchFileList({ object: 'batch', data: [] }));
-  valid('generation', 'BatchFileList', { object: 'list', data: [native] });
+  valid('generation', 'BatchFileList', { object: 'list', data: [native], has_more: false, next_cursor: null });
   invalid('generation', 'BatchFileList', { data: [native] });
   assert.equal(batchFileRequests().get(native.id).path, `/api/v1/files/${native.id}`);
 });
@@ -229,10 +235,9 @@ test('evaluation quotes and orders keep the forced-draw verification', () => {
   valid('evaluations', 'Quote', example('evaluations', 'subnetQuote'));
   invalid('evaluations', 'Quote', { ...example('evaluations', 'subnetQuote'), verification: 'other' });
   const order = example('evaluations', 'order');
-  order.evaluation.verification = 'draw';
+  order.verification = 'draw';
   assert.equal(parseEvaluationOrder(order).verification, 'draw');
-  const evaluation = order.evaluation;
-  valid('evaluations', 'Order', evaluation);
+  valid('evaluations', 'Order', order);
 });
 
 test('catalog environment ids with a colon parse in quotes, orders and summaries', () => {
@@ -244,9 +249,9 @@ test('catalog environment ids with a colon parse in quotes, orders and summaries
   for (const env of ['verifiers:aime25', 'verifiers:mmlu-pro']) assert.equal(parseEvaluationQuoteInput({ ...input, envs: [{ ...input.envs[0], env }] }).envs[0].env, env);
   for (const env of [':aime', 'a/b', 'a b', 'x'.repeat(65)]) assert.throws(() => parseEvaluationQuoteInput({ ...input, envs: [{ ...input.envs[0], env }] }));
   const order = example('evaluations', 'order');
-  const metrics = order.evaluation.summary.envs.test;
-  order.evaluation.envs = [{ env: 'verifiers:aime25', set_id: 'fixed-set', problems: 2, samples: 2 }];
-  order.evaluation.summary.envs = { 'verifiers:aime25': metrics };
+  const metrics = order.summary.envs.test;
+  order.envs = [{ env: 'verifiers:aime25', set_id: 'fixed-set', problems: 2, samples: 2 }];
+  order.summary.envs = { 'verifiers:aime25': metrics };
   assert.ok(parseEvaluationOrder(order).summary.envs['verifiers:aime25']);
   assert.ok(parseEvaluationSummary({ complete: true, envs: { 'verifiers:aime25': metrics }, macro: { 'pass@1': 0.5, 'pass@k': {} } }));
 });
@@ -256,15 +261,15 @@ test('the generation client sends the grader and checks it on the returned quote
   const sent = [];
   const client = createGenerationClient(async (path, init) => { sent.push({ path, body: JSON.parse(init.body) }); return example('generation', 'fileEvaluationQuote'); });
   const quote = await client.quote(input);
-  assert.deepEqual(sent, [{ path: '/api/v1/dataset-orders/quotes', body: input }]);
+  assert.deepEqual(sent, [{ path: '/api/v1/batches/quotes', body: input }]);
   assert.equal(quote.grader, 'boxed_math_v1');
   const wrong = createGenerationClient(async () => ({ ...example('generation', 'fileEvaluationQuote'), grader: 'exact_match_v1' }));
   await assert.rejects(wrong.quote(input), /quoted configuration changed/);
 });
 
 test('release skills cover evaluations on a file and the discovery questions', async () => {
-  assert.equal(OFFICIAL_SKILLS.length, 45);
-  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.12.0'));
+  assert.equal(OFFICIAL_SKILLS.length, 27);
+  assert.ok(OFFICIAL_SKILLS.every(skill => skill.version === '0.14.1'));
   assert.equal(new Set(OFFICIAL_SKILLS.map(skill => skill.docs)).size, OFFICIAL_SKILLS.length);
   const skill = id => OFFICIAL_SKILLS.find(item => item.id === id);
   const file = skill('reliquary-evaluation-file');
@@ -306,10 +311,7 @@ test('release skills cover evaluations on a file and the discovery questions', a
 });
 
 test('workflows whose product is not open yet are marked and say what to use instead', async () => {
-  const closed = ['reliquary-generation-quote', 'reliquary-generation-order',
-    ...['readiness', 'datasets', 'import', 'draft', 'quote', 'start', 'progress', 'artifacts', 'cancel', 'dataset-lifecycle'].map(s => 'reliquary-training-' + s),
-    ...['readiness', 'validate', 'progress', 'report', 'control'].map(s => 'reliquary-cpu-' + s),
-    'reliquary-affine-pilot', 'reliquary-affine-batches'];
+  const closed = ['reliquary-generation-quote', 'reliquary-generation-order'];
   assert.deepEqual(OFFICIAL_SKILLS.filter(skill => skill.state === 'not-yet-available').map(skill => skill.id).sort(), [...closed].sort());
   assert.deepEqual([...SKILL_STATES], ['available', 'qualified-pilot', 'gated', 'not-yet-available']);
   for (const skill of OFFICIAL_SKILLS) {
@@ -333,4 +335,54 @@ test('workflows whose product is not open yet are marked and say what to use ins
     assert.ok(skillProductOpen(OFFICIAL_SKILLS.find(skill => skill.id === id)), id);
   const compute = OFFICIAL_SKILLS.find(skill => skill.id === 'reliquary-compute').guidance.join('\n');
   assert.match(compute, /Managed rentals are not available yet: this workflow compares offers only/);
+});
+
+test('the root module drops jobs and Affine; the jobs subpath keeps the internal fleet surface', async () => {
+  const root = await import('../dist/index.js');
+  for (const name of ['createJobsClient', 'parseAffineBatchRequest', 'parseJobCapabilities', 'parseJob', 'validateJobDatasetBytes'])
+    assert.ok(!(name in root), `${name} left the root module`);
+  const jobs = await import('../dist/job-api.js');
+  for (const name of ['createJobsClient', 'parseJobCapabilities', 'jobUuid', 'parseJobClaim', 'parseJob', 'validateJobDatasetBytes', 'validateJobDatasetContent'])
+    assert.equal(typeof jobs[name], 'function', name);
+  assert.equal(pkg.exports['./jobs'].import, './dist/job-api.js');
+  assert.equal(pkg.exports['./jobs/openapi'], './contracts/jobs.openapi.json');
+  for (const key of ['./affine-pilot', './affine-pilot/openapi', './affine-batches']) assert.ok(!(key in pkg.exports), key);
+  assert.ok(!('jobctl' in pkg.bin));
+});
+
+test('the developer preview names no retired route', () => {
+  const text = JSON.stringify(DEVELOPER_PREVIEW) + JSON.stringify(OFFICIAL_SKILLS);
+  for (const needle of ['/api/v1/training', '/api/v1/jobs', '/api/v1/job-inputs', '/api/v1/dataset-orders', 'generation/catalog'])
+    assert.ok(!text.includes(needle), needle);
+  assert.doesNotMatch(text, /affine/i);
+  assert.doesNotMatch(text, /reliquary_resource|resource-drafts/);
+});
+
+test('the evaluations contract names the object field and the optional idempotency key on quotes and the webhook secret', () => {
+  const spec = contracts.evaluations;
+  valid('evaluations', 'Catalog', example('evaluations', 'catalog'));
+  assert.equal(example('evaluations', 'catalog').object, 'evaluation_catalog');
+  invalid('evaluations', 'Catalog', { ...example('evaluations', 'catalog'), object: 'catalog' });
+  const { object: _object, ...unnamed } = example('evaluations', 'catalog');
+  invalid('evaluations', 'Catalog', unnamed);
+  const secret = { object: 'webhook_secret', secret: 'whsec_' + 'a'.repeat(64), warning: 'Copy this secret now. It cannot be shown again.' };
+  valid('evaluations', 'WebhookSecret', secret);
+  invalid('evaluations', 'WebhookSecret', { ...secret, object: 'secret' });
+  const { object: _o, ...bare } = secret;
+  invalid('evaluations', 'WebhookSecret', bare);
+  assert.equal(spec.paths['/api/v1/evaluations/webhook-secret'].post.responses['201'].content['application/json'].schema.$ref, '#/components/schemas/WebhookSecret');
+  for (const path of ['/api/v1/evaluations/quotes', '/api/v1/evaluations/webhook-secret']) {
+    const key = spec.paths[path].post.parameters.find(p => p.name === 'Idempotency-Key');
+    assert.ok(key && key.in === 'header' && !key.required, path);
+    assert.deepEqual([key.schema.minLength, key.schema.maxLength, key.schema.pattern], [16, 80, '^[\\w-]+$']);
+  }
+  const order = spec.paths['/api/v1/evaluations'].post.parameters.find(p => p.name === 'Idempotency-Key');
+  assert.equal(order.required, true);
+});
+
+test('the LoRA RL task key is rl_lora in the catalogue vocabulary and the models fixture', async () => {
+  const { MODEL_TASKS, parseModelList } = await import('../dist/index.js');
+  assert.deepEqual([...MODEL_TASKS], ['batch', 'eval', 'agentic', 'rl_lora', 'rl_full']);
+  const page = parseModelList(await json('./fixtures/models-v1-page.json'));
+  assert.equal(page.data[0].tasks.rl_lora, 'open');
 });

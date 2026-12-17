@@ -3,13 +3,11 @@ import { open, mkdtemp, rm, lstat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
-import { UsageError } from './affine-cli.mjs';
 
 // The environment registry: the subnet's own environments (public catalog) and custom environment versions
 // (an account's own, and the public ones of every account). See docs/BATCH_API.md, Custom environments.
 export const MAX_ENV_ARCHIVE_BYTES = 50 * 1024 * 1024;
 export const MAX_QUALIFYING = 3;
-const NATIVE_SCHEMA = 'reliquary/env-catalog/v1';
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const ENV_ID = /^customer:([A-Za-z0-9-]{1,128})\/([a-z0-9][a-z0-9-]{0,62})@([0-9a-f]{64})$/;
 const PENDING = ['queued', 'building', 'qualifying'];
@@ -17,6 +15,7 @@ const USES = ['rl', 'batch', 'eval'];
 const RESPONSE_LIMIT = 8 * 1024 * 1024;
 const PUBLIC_PAGES = 10;
 
+export class UsageError extends Error { code = 'invalid_arguments'; }
 const fail = message => { throw new UsageError(message); };
 const record = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -68,7 +67,7 @@ function client({ origin, timeoutMs, apiKey, fetchImpl = fetch }) {
 
 // One row per environment or version, whatever it comes from.
 const nativeRow = e => ({
-  id: String(e.name), owner: 'reliquary', source: 'subnet', kind: e.kind ?? null,
+  id: String(e.id), owner: 'reliquary', source: 'subnet', kind: e.kind ?? null,
   uses: Array.isArray(e.uses) ? e.uses : [], status: Array.isArray(e.uses) && e.uses.length ? 'served' : 'planned',
   description: e.description ?? null,
 });
@@ -78,35 +77,28 @@ const customerRow = (v, source) => {
     id: String(v.id), owner: match ? match[1] : null, source, kind: v.kind ?? null,
     uses: Array.isArray(v.uses) ? v.uses : [], status: v.status ?? null, name: v.name ?? null,
     public: v.public === true, listed: v.listed === true, license: v.license ?? null,
-    upstream: record(v.source) ? v.source : null,
+    upstream: record(v.upstream) ? v.upstream : null,
   };
 };
 
-async function natives(api) {
-  const catalog = await api.request('GET', '/api/v1/environments');
-  if (catalog.schema !== NATIVE_SCHEMA || !Array.isArray(catalog.environments)) throw new EnvApiError('invalid_response');
-  return catalog.environments.filter(record);
-}
-
-async function publicVersions(api) {
+// Reads a v1 list envelope page by page, following next_cursor.
+async function pages(api, path, { auth = false, query = {}, max = PUBLIC_PAGES } = {}) {
   const out = [];
   let cursor = null;
-  for (let page = 0; page < PUBLIC_PAGES; page++) {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    const answer = await api.request('GET', `/api/v1/custom-environments/public${query}`, { auth: true });
+  for (let page = 0; page < max; page++) {
+    const params = new URLSearchParams({ ...query, limit: '100', ...(cursor ? { cursor } : {}) });
+    const answer = await api.request('GET', `${path}?${params}`, { auth });
     if (!Array.isArray(answer.data)) throw new EnvApiError('invalid_response');
     out.push(...answer.data.filter(record));
-    if (!answer.has_more || typeof answer.next_cursor !== 'string') return { versions: out, complete: true };
+    if (!answer.has_more || typeof answer.next_cursor !== 'string') return { items: out, complete: true };
     cursor = answer.next_cursor;
   }
-  return { versions: out, complete: false };
+  return { items: out, complete: false };
 }
 
-async function ownVersions(api) {
-  const answer = await api.request('GET', '/api/v1/custom-environments', { auth: true });
-  if (!Array.isArray(answer.data)) throw new EnvApiError('invalid_response');
-  return answer.data.filter(record);
-}
+const natives = async api => (await pages(api, '/api/v1/environments', { query: { source: 'catalog' } })).items;
+const publicVersions = (api, query = {}) => pages(api, '/api/v1/environments', { query: { source: 'customer', ...query } });
+const ownVersions = async api => (await pages(api, '/api/v1/custom-environments', { auth: true })).items;
 
 function envId(options) {
   const id = options.env;
@@ -122,16 +114,20 @@ async function list(api, options) {
   if (options.mine && options.public) fail('Choose --mine or --public, not both.');
   const sources = {};
   const rows = [];
+  const query = options.use === undefined ? {} : { task: options.use };
   if (!options.mine && !options.public) {
-    rows.push(...(await natives(api)).map(nativeRow));
+    // One public read: the catalog first, then the public versions; ids tell the two apart.
+    const { items, complete } = await pages(api, '/api/v1/environments', { query });
+    for (const e of items) rows.push(ENV_ID.test(String(e.id)) ? customerRow(e, 'public') : nativeRow(e));
     sources.subnet = 'read';
+    sources.public = complete ? 'read' : `first ${PUBLIC_PAGES} pages`;
   }
-  if (api.hasKey || options.mine || options.public) {
-    if (!options.mine) {
-      const { versions, complete } = await publicVersions(api);
-      rows.push(...versions.map(v => customerRow(v, 'public')));
-      sources.public = complete ? 'read' : `first ${PUBLIC_PAGES} pages`;
-    }
+  if (options.public) {
+    const { items, complete } = await publicVersions(api, query);
+    rows.push(...items.map(v => customerRow(v, 'public')));
+    sources.public = complete ? 'read' : `first ${PUBLIC_PAGES} pages`;
+  }
+  if (api.hasKey || options.mine) {
     if (!options.public) {
       const seen = new Set(rows.map(r => r.id));
       for (const v of await ownVersions(api)) {
@@ -140,7 +136,7 @@ async function list(api, options) {
       }
       sources.mine = 'read';
     }
-  } else sources.custom = 'skipped: set RELIQUARY_ORDERS_KEY to list custom environments';
+  } else if (!options.public) sources.custom = 'skipped: set RELIQUARY_ORDERS_KEY to list custom environments';
   const data = rows.filter(r => (options.kind === undefined || r.kind === options.kind) && (options.use === undefined || r.uses.includes(options.use)));
   return { object: 'list', data, sources };
 }
@@ -149,10 +145,10 @@ async function show(api, options) {
   const wanted = options.env;
   if (typeof wanted !== 'string' || !wanted) fail('--env is required: a subnet environment name or a custom environment id.');
   if (wanted.startsWith('customer:')) return { environment: await api.request('GET', versionPath(envId(options)), { auth: true }), source: 'custom' };
-  const native = (await natives(api)).find(e => e.name === wanted);
+  const native = (await natives(api)).find(e => e.id === wanted);
   if (native) return { environment: native, source: 'subnet' };
   if (!api.hasKey) fail(`No subnet environment named ${wanted}. Run reliqua envs list.`);
-  const versions = [...(await ownVersions(api)), ...(await publicVersions(api)).versions].filter(v => v.name === wanted);
+  const versions = [...(await ownVersions(api)), ...(await publicVersions(api)).items].filter(v => v.name === wanted);
   if (!versions.length) fail(`No environment named ${wanted}. Run reliqua envs list.`);
   const unique = [...new Map(versions.map(v => [v.id, v])).values()];
   return unique.length === 1 ? { environment: unique[0], source: 'custom' } : { object: 'list', data: unique, notice: 'Several versions share this name; show one with --env <id>.' };

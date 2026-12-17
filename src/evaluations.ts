@@ -1,5 +1,6 @@
 import { GenerationApiError, type FileRange, type GenerationJsonTransport, type GenerationRequest, MAX_FILE_CHUNK_BYTES } from './generation.js';
 import { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
+import { isCustomerEnvId, parseListPage, type ListPage } from './batch-orders.js';
 import { orderQueueFields, quoteCapacityFields, type QuoteCapacity } from './order-capacity.js';
 export { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
 
@@ -27,7 +28,7 @@ type EvaluationConfiguration = {
   verification?: 'draw';
 };
 export type EvaluationQuote = EvaluationConfiguration & {
-  quote_id: string; price_usd: number; est_price_usd: number; est_tokens: number; max_tokens: number;
+  object: 'evaluation_quote'; id: string; price_usd: number; est_price_usd: number; est_tokens: number; max_tokens: number;
   eta_hours: number; max_hours: number; expires_at: string; gpu_count: number; weight_bytes: number;
   pricing: Record<string, unknown>;
   capacity?: QuoteCapacity;
@@ -35,7 +36,7 @@ export type EvaluationQuote = EvaluationConfiguration & {
 export const EVALUATION_STATES = ['reserved', 'provisioning', 'generating', 'qualifying', 'queued', 'running', 'draining', 'grading', 'delivered', 'cancelled', 'failed'] as const;
 export type EvaluationState = (typeof EVALUATION_STATES)[number];
 export type EvaluationOrder = EvaluationConfiguration & {
-  id: string; eval_id: string | null; quote_id: string | null; client_ref: string | null; status: EvaluationState;
+  object: 'evaluation'; id: string; eval_id: string | null; quote_id: string | null; client_ref: string | null; status: EvaluationState;
   cancel_requested: boolean; gpu_count: number; price_usd: number; status_reason: string | null;
   queue_position?: number; estimated_start_at?: string | null;
   needs_attention: boolean; complete: boolean | null; progress: unknown; created_at: string; updated_at: string; finished_at: string | null;
@@ -59,8 +60,8 @@ const list = (v: unknown, max: number): unknown[] => Array.isArray(v) && v.lengt
 const nullable = <T>(v: unknown, parse: (value: unknown) => T): T | null => v == null ? null : parse(v);
 const id = (v: unknown): string => /^[\w-]{1,64}$/.test(text(v, 64)) ? v as string : fail();
 const setId = (v: unknown): string => /^[\w.-]{1,128}$/.test(text(v, 128)) ? v as string : fail();
-// Environment ids such as verifiers:aime25 (the service accepts \w[\w.:-]{0,63}).
-const envId = (v: unknown): string => /^\w[\w.:-]{0,63}$/.test(text(v, 64)) ? v as string : fail();
+// Environment ids such as verifiers:aime25 (the service accepts \w[\w.:-]{0,63}), or a customer version.
+const envId = (v: unknown): string => /^\w[\w.:-]{0,63}$/.test(text(v, 300)) || isCustomerEnvId(v) ? v as string : fail();
 const digest = (v: unknown): string => /^[a-f0-9]{64}$/.test(text(v, 64)) ? v as string : fail();
 const time = (v: unknown): string => Number.isFinite(Date.parse(text(v, 40))) ? v as string : fail();
 const unique = <T>(items: T[], key: (item: T) => string): T[] => new Set(items.map(key)).size === items.length ? items : fail();
@@ -175,12 +176,12 @@ export function parseEvaluationCatalog(value: unknown): EvaluationCatalog {
 }
 export function parseEvaluationQuote(value: unknown): EvaluationQuote {
   const v = record(value);
-  return { ...configuration(v), ...quoteCapacityFields(v), quote_id: id(v['quote_id']), price_usd: number(v['price_usd'], 0.01), est_price_usd: number(v['est_price_usd']), est_tokens: integer(v['est_tokens']), max_tokens: integer(v['max_tokens']), eta_hours: number(v['eta_hours']), max_hours: number(v['max_hours']), expires_at: time(v['expires_at']), gpu_count: integer(v['gpu_count'], 1, 8), weight_bytes: integer(v['weight_bytes'], 1), pricing: record(v['pricing']) };
+  return { ...configuration(v), ...quoteCapacityFields(v), object: v['object'] === 'evaluation_quote' ? 'evaluation_quote' : fail(), id: id(v['id']), price_usd: number(v['price_usd'], 0.01), est_price_usd: number(v['est_price_usd']), est_tokens: integer(v['est_tokens']), max_tokens: integer(v['max_tokens']), eta_hours: number(v['eta_hours']), max_hours: number(v['max_hours']), expires_at: time(v['expires_at']), gpu_count: integer(v['gpu_count'], 1, 8), weight_bytes: integer(v['weight_bytes'], 1), pricing: record(v['pricing']) };
 }
 const summary = parseEvaluationSummary;
 export function parseEvaluationOrder(value: unknown): EvaluationOrder {
-  const v = record(record(value)['evaluation']), orderId = id(v['id']);
-  const order: EvaluationOrder = { ...configuration(v), ...orderQueueFields(v), id: orderId, eval_id: nullable(v['eval_id'], x => text(x, 128)), quote_id: nullable(v['quote_id'], id), client_ref: nullable(v['client_ref'], clientRef), status: choice(v['status'], EVALUATION_STATES), cancel_requested: bool(v['cancel_requested']), gpu_count: integer(v['gpu_count'], 1, 8), price_usd: number(v['price_usd']), status_reason: nullable(v['status_reason'], x => text(x, 200)), needs_attention: bool(v['needs_attention']), complete: nullable(v['complete'], bool), progress: v['progress'] ?? null, created_at: time(v['created_at']), updated_at: time(v['updated_at']), finished_at: nullable(v['finished_at'], time) };
+  const v = record(value), orderId = id(v['id']);
+  const order: EvaluationOrder = { ...configuration(v), ...orderQueueFields(v), object: v['object'] === 'evaluation' ? 'evaluation' : fail(), id: orderId, eval_id: nullable(v['eval_id'], x => text(x, 128)), quote_id: nullable(v['quote_id'], id), client_ref: nullable(v['client_ref'], clientRef), status: choice(v['status'], EVALUATION_STATES), cancel_requested: bool(v['cancel_requested']), gpu_count: integer(v['gpu_count'], 1, 8), price_usd: number(v['price_usd']), status_reason: nullable(v['status_reason'], x => text(x, 200)), needs_attention: bool(v['needs_attention']), complete: nullable(v['complete'], bool), progress: v['progress'] ?? null, created_at: time(v['created_at']), updated_at: time(v['updated_at']), finished_at: nullable(v['finished_at'], time) };
   if (v['refunded_usd'] !== undefined) order.refunded_usd = number(v['refunded_usd']);
   if (v['summary'] !== undefined) order.summary = nullable(v['summary'], x => summary(x));
   if (v['generation'] !== undefined) order.generation = nullable(v['generation'], record);
@@ -191,8 +192,8 @@ export function parseEvaluationOrder(value: unknown): EvaluationOrder {
   }), f => f.name);
   return order;
 }
-export function parseEvaluationOrders(value: unknown): { evaluations: EvaluationOrder[] } {
-  return { evaluations: unique(list(record(value)['evaluations'], 100).map(evaluation => parseEvaluationOrder({ evaluation })), e => e.id) };
+export function parseEvaluationOrders(value: unknown): ListPage<EvaluationOrder> {
+  return parseListPage(value, parseEvaluationOrder, e => e.id);
 }
 export function parseEvaluationReport(value: unknown, order: EvaluationOrder): EvaluationReport {
   const v = record(value), provenance = record(v['provenance']), counts = record(v['counts']);
@@ -224,6 +225,7 @@ export function evaluationFileName(value: unknown): string {
   const name = text(value, 200);
   return /^[\w.()-]{1,200}$/.test(name) && name !== '.' && name !== '..' ? name : fail();
 }
+export type EvaluationListFilter = { quote_id?: string; client_ref?: string; limit?: number; cursor?: string };
 export function evaluationRequests() {
   const root = '/api/v1/evaluations', path = (value: string) => `${root}/${id(value)}`;
   return {
@@ -233,10 +235,12 @@ export function evaluationRequests() {
       if (!/^[\w-]{16,80}$/.test(requestKey)) fail();
       return { path: root, method: 'POST', headers: { 'Idempotency-Key': requestKey }, json: { quote_id: id(quoteId), ...(client_ref === undefined ? {} : { client_ref: clientRef(client_ref) }) } };
     },
-    orders: (filters: { quote_id?: string; client_ref?: string } = {}): GenerationRequest => {
+    list: (filters: EvaluationListFilter = {}): GenerationRequest => {
       const query = new URLSearchParams();
       if (filters.quote_id !== undefined) query.set('quote_id', id(filters.quote_id));
       if (filters.client_ref !== undefined) query.set('client_ref', clientRef(filters.client_ref));
+      if (filters.limit !== undefined) query.set('limit', String(integer(filters.limit, 1, 100)));
+      if (filters.cursor !== undefined) query.set('cursor', /^[\w.=~-]{1,512}$/.test(filters.cursor) ? filters.cursor : fail());
       return { path: root + (query.size ? `?${query}` : '') };
     },
     detail: (value: string): GenerationRequest => ({ path: path(value) }),
@@ -267,10 +271,10 @@ export function createEvaluationClient(request: GenerationJsonTransport) {
       try { const order = parseEvaluationOrder(value); await verifyEvaluationProtocol(order); if (order.quote_id !== quoteId || order.client_ref !== (client_ref ?? null)) fail(); return order; }
       catch { throw new GenerationApiError('outcome_unknown', undefined, key); }
     },
-    orders: async (filters: { quote_id?: string; client_ref?: string } = {}, signal?: AbortSignal) => {
-      const result = parseEvaluationOrders(await call(requests.orders(filters), signal));
-      for (const order of result.evaluations) await verifyEvaluationProtocol(order);
-      if (result.evaluations.some(e => (filters.quote_id !== undefined && e.quote_id !== filters.quote_id) || (filters.client_ref !== undefined && e.client_ref !== filters.client_ref))) fail();
+    list: async (filters: EvaluationListFilter = {}, signal?: AbortSignal) => {
+      const result = parseEvaluationOrders(await call(requests.list(filters), signal));
+      for (const order of result.data) await verifyEvaluationProtocol(order);
+      if (result.data.some(e => (filters.quote_id !== undefined && e.quote_id !== filters.quote_id) || (filters.client_ref !== undefined && e.client_ref !== filters.client_ref))) fail();
       return result;
     },
     detail: async (value: string, signal?: AbortSignal) => { const order = parseEvaluationOrder(await call(requests.detail(value), signal)); await verifyEvaluationProtocol(order); if (order.id !== value) fail(); return order; },

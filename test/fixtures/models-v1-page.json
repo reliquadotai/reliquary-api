@@ -1,0 +1,225 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "object": "model",
+   "id": "qwen3.5-9b",
+   "label": "Qwen3.5 9B",
+   "architecture": "Qwen3_5ForConditionalGeneration",
+   "params_b": {
+    "total": 9,
+    "active": 9
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3.5-9B",
+     "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+    }
+   ],
+   "tasks": {
+    "batch": "open",
+    "eval": "open",
+    "agentic": "open",
+    "rl_lora": "open",
+    "rl_full": "early_access"
+   },
+   "prices": {
+    "batch": {
+     "input_usd_per_mtok": 0.03,
+     "output_usd_per_mtok": 0.12
+    },
+    "rl": {
+     "input_usd_per_mtok": 1.55,
+     "output_usd_per_mtok": 1.55,
+     "cached_input_usd_per_mtok": 0.2,
+     "training_usd_per_mtok": 2.5
+    }
+   }
+  },
+  {
+   "object": "model",
+   "id": "qwen3.8-27b",
+   "label": "Qwen3.8 27B",
+   "architecture": "Qwen3_5ForConditionalGeneration",
+   "params_b": {
+    "total": 27,
+    "active": 27
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3.8-27B",
+     "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+    }
+   ],
+   "tasks": {
+    "batch": "open",
+    "eval": "open",
+    "agentic": "open",
+    "rl_lora": "early_access",
+    "rl_full": "early_access"
+   },
+   "prices": {
+    "batch": {
+     "input_usd_per_mtok": 0.03,
+     "output_usd_per_mtok": 0.12
+    },
+    "rl": {
+     "input_usd_per_mtok": 1.55,
+     "output_usd_per_mtok": 1.55,
+     "cached_input_usd_per_mtok": 0.2,
+     "training_usd_per_mtok": 2.5
+    }
+   }
+  },
+  {
+   "object": "model",
+   "id": "qwen3.5-4b",
+   "label": "Qwen3.5 4B",
+   "architecture": "Qwen3_5ForConditionalGeneration",
+   "params_b": {
+    "total": 4,
+    "active": 4
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3.5-4B",
+     "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "early_access",
+    "rl_lora": "closed",
+    "rl_full": "early_access"
+   },
+   "prices": {}
+  },
+  {
+   "object": "model",
+   "id": "qwen3-8b",
+   "label": "Qwen3 8B",
+   "architecture": "Qwen3ForCausalLM",
+   "params_b": {
+    "total": 8,
+    "active": 8
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3-8B",
+     "revision": "b968826d9c46dd6066d109eabc6255188de91218"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "closed",
+    "rl_lora": "early_access",
+    "rl_full": "closed"
+   },
+   "prices": {}
+  },
+  {
+   "object": "model",
+   "id": "qwen3-4b-base",
+   "label": "Qwen3 4B Base",
+   "architecture": "Qwen3ForCausalLM",
+   "params_b": {
+    "total": 4,
+    "active": 4
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3-4B-Base",
+     "revision": "906bfd4b4dc7f14ee4320094d8b41684abff8539"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "closed",
+    "rl_lora": "closed",
+    "rl_full": "closed"
+   },
+   "prices": {}
+  },
+  {
+   "object": "model",
+   "id": "gemma4-31b",
+   "label": "Gemma 4 31B",
+   "architecture": "Gemma4ForConditionalGeneration",
+   "params_b": {
+    "total": 31,
+    "active": 31
+   },
+   "bases": [
+    {
+     "repo": "google/gemma-4-31b-it",
+     "revision": "842da3794eaa0b77d5f08bae87a17459d91ff475"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "closed",
+    "rl_lora": "closed",
+    "rl_full": "closed"
+   },
+   "prices": {}
+  },
+  {
+   "object": "model",
+   "id": "qwen3.5-35b-a3b",
+   "label": "Qwen3.5 35B A3B",
+   "architecture": "Qwen3_5MoeForConditionalGeneration",
+   "params_b": {
+    "total": 35,
+    "active": 3
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3.5-35B-A3B",
+     "revision": "2508b2437e382c605eb0fc52b83f5545960f6b4a"
+    },
+    {
+     "repo": "Qwen/Qwen3.6-35B-A3B",
+     "revision": "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "early_access",
+    "rl_lora": "closed",
+    "rl_full": "closed"
+   },
+   "prices": {}
+  },
+  {
+   "object": "model",
+   "id": "qwen3-30b-a3b",
+   "label": "Qwen3 30B A3B",
+   "architecture": "Qwen3MoeForCausalLM",
+   "params_b": {
+    "total": 30,
+    "active": 3
+   },
+   "bases": [
+    {
+     "repo": "Qwen/Qwen3-30B-A3B",
+     "revision": "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39"
+    }
+   ],
+   "tasks": {
+    "batch": "early_access",
+    "eval": "early_access",
+    "agentic": "closed",
+    "rl_lora": "closed",
+    "rl_full": "closed"
+   },
+   "prices": {}
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null
+}

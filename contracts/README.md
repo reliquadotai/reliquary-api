@@ -1,14 +1,14 @@
 # Contract reference
 
-This index describes the `@reliquary/api` 0.12.0 source package. A contract file defines a wire format; it does not establish deployment, account approval, funded capacity or successful execution. See the [connection, scope and version guide](../README.md#connection-and-version-boundaries) before calling a service.
+This index describes the `@reliquary/api` 0.14.1 source package. A contract file defines a wire format; it does not establish deployment, account approval, funded capacity or successful execution. See the [connection, scope and version guide](../README.md#connection-and-version-boundaries) before calling a service.
 
 The contract documents use OpenAPI 3.1.1 and the JSON Schema 2020-12 dialect. `info.version` is the individual wire protocol version, not the npm package version. Examples are synthetic and validate against the shipped runtime parsers.
 
 | Surface | OpenAPI / package export | Protocol | Client import |
 | --- | --- | --- | --- |
-| Generation | [generation.openapi.json](generation.openapi.json), `@reliquary/api/openapi` | `0.3.0` | `createGenerationClient`, `createGenerationTransport`, `createBatchFileClient` from `@reliquary/api`; `uploadFile`, `downloadDelivery` from `@reliquary/api/node` |
-| Jobs | [jobs.openapi.json](jobs.openapi.json), `@reliquary/api/jobs/openapi` | `0.2.0` | `createJobsClient`, `createJobsTransport` from `@reliquary/api/jobs` |
-| Evaluations | [evaluations.openapi.json](evaluations.openapi.json), `@reliquary/api/evaluations/openapi` | `0.2.0` | `createEvaluationClient`, `createEvaluationTransport` from `@reliquary/api/evaluations` |
+| Generation | [generation.openapi.json](generation.openapi.json), `@reliquary/api/openapi` | `0.4.0` | `createGenerationClient`, `createGenerationTransport`, `createBatchFileClient` from `@reliquary/api`; `uploadFile`, `downloadDelivery` from `@reliquary/api/node` |
+| Jobs (platform-internal) | [jobs.openapi.json](jobs.openapi.json), `@reliquary/api/jobs/openapi` | `0.2.0` | `createJobsClient`, `createJobsTransport` from `@reliquary/api/jobs` (not exported from the package root; the routes are not public) |
+| Evaluations | [evaluations.openapi.json](evaluations.openapi.json), `@reliquary/api/evaluations/openapi` | `0.3.0` | `createEvaluationClient`, `createEvaluationTransport` from `@reliquary/api/evaluations` |
 | OpenAI-compatible Batch | [openai-batch.openapi.json](openai-batch.openapi.json), `@reliquary/api/openai-batch/openapi` | `0.1.0` | No package client: use the official OpenAI SDK with `base_url` `https://app.reliqua.ai/api/openai/v1` |
 
 Load a contract from the installed artifact, so reference and client version agree:
@@ -30,14 +30,12 @@ The older platform artifact `vendor/api-client-0.2.2.tgz` exposes generation and
 
 | Surface / audience | Routes | Access | Client coverage |
 | --- | --- | --- | --- |
-| Public generation discovery | `GET /api/v1/generation/catalog`, `GET /api/batch/catalog` | No key | `generation.catalog()`; key audience is the default. `architectures` lists the model architectures quotes accept. |
-| Customer generation | `/api/v1/dataset-orders` and its quote, detail, cancel and delivery-file routes | `orders:write`, account/source/dispatch gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
+| Public generation discovery | `GET /api/v1/batches/catalog`, `GET /api/batch/catalog` | No key | `generation.catalog()`; key audience is the default. `architectures` lists the model architectures quotes accept. |
+| Customer generation | `/api/v1/batches` and its quote, detail, cancel and delivery-file routes | `orders:write`, account/source/dispatch gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
 | Browser generation | `/api/batch/quotes`, `/api/batch/orders` and order subroutes | Existing session; mutations retain approved Origin and XSRF | Same client with `{ audience: 'browser' }` and injected session transport. |
-| Customer CPU validation | `/api/v1/jobs`, `/api/v1/job-inputs`, `/api/v1/job-workers` and their subroutes | `resources:read` / `resources:write`, owner isolation and submission gates | `capabilities`, `list`, `detail`, `events`, `create`, `control`, `uploadInput`, `artifact`, `workers`, `enrollWorker`, `revokeWorker`. |
-| Browser jobs | `/api/jobs`, `/api/job-inputs`, `/api/job-workers` and their subroutes | Existing session; native projections require fresh administrator verification | Same jobs client with `{ audience: 'browser' }`; customer CPU controls are described by this OpenAPI. Native controls require the separate operator action-proof flow. |
 | Public evaluation discovery | `GET /api/v1/evaluations/catalog` | No key | `evaluations.catalog()`. |
 | Customer evaluations | `/api/v1/evaluations` and its quote, detail, cancel and file routes | `evaluations:write`, evaluation approval and qualified source/harness gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
-| Customer batch files and evaluations on a file | `/api/v1/files` and its part, complete and content routes; file quotes and orders on `/api/v1/dataset-orders` (optional `grader`) | `orders:write`, account/model/dispatch gates | `createBatchFileClient`, `uploadFile`, `downloadDelivery`; quotes and orders through the generation client. |
+| Customer batch files and evaluations on a file | `/api/v1/files` and its part, complete and content routes; file quotes and orders on `/api/v1/batches` (optional `grader`) | `orders:write`, account/model/dispatch gates | `createBatchFileClient`, `uploadFile`, `downloadDelivery`; quotes and orders through the generation client. |
 | OpenAI-compatible Batch | `/api/openai/v1/files`, `/api/openai/v1/batches` and their subroutes | `orders:write`; OpenAI error shape | HTTP contract only; use the official OpenAI SDK. |
 | Evaluation webhook secret | `POST /api/v1/evaluations/webhook-secret` | `evaluations:write`, owner isolation | HTTP contract only. No client method or bundled-transport route for secret rotation. |
 
@@ -49,7 +47,7 @@ JSON Schema handles structural limits. Runtime validators additionally enforce i
 
 | Concern | Generation | Jobs | Evaluations |
 | --- | --- | --- | --- |
-| List | Newest 100 owned orders; no cursor | Opaque cursor and `limit` 1–100 for jobs/events | Newest 100 matching owned orders; exact `quote_id` and `client_ref` filters, no cursor |
+| List | Cursor pages (`limit` 1–100, `next_cursor`) of owned orders | Opaque cursor and `limit` 1–100 for jobs/events | Cursor pages (`limit` 1–100, `next_cursor`) of matching owned orders; exact `quote_id` and `client_ref` filters |
 | Mutation identity | Order create retains the reviewed quote and a 16–80 character `Idempotency-Key` | UUIDv4 request key; controls also send the reviewed `X-Resource-Revision` | Create retains the reviewed quote, 16–80 character key and optional `client_ref` |
 | Unknown result | Preserve original request/key and inspect owned state | Preserve original input/key/revision and reconcile events/state | Preserve original quote/key/client reference and reconcile filtered history |
 | Cancellation | May acknowledge before work drains | Revision-controlled CPU pause/resume/cancel | Cooperative, state-specific cancellation; inspect returned state |
@@ -71,5 +69,3 @@ There is no training, public run/RL monitoring, account/key-management or worker
 - [Benchmark export](../examples/export-checkpoint-benchmarks.mjs) and its [Python bridge](../examples/export-checkpoint-benchmarks.py) require verified reports, reviewed publication evidence and a dedicated evaluation run.
 
 Run `npm ci` and `npm test` on Node.js 22 or later. Tests resolve internal schema references, compare operation/security contracts and validate synthetic examples through runtime parsers. The package test installs a local packed artifact and exercises clients/CLI against a local server; it makes no production request.
-
-`affine-pilot.openapi.json` (`@reliquary/api/affine-pilot/openapi`) covers the training-scoped assisted diagnostic preparation routes and the existing upload, draft, quote, task and bounded artifact routes used by that workflow. `@reliquary/api/affine-pilot` exports its descriptors, validated client and narrow customer-key transport. Human wallet claim/window actions are outside this API.

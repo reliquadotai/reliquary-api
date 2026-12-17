@@ -10,7 +10,7 @@ test('empty delivery files are created, hash verified and reused without a reque
   const emptySha256 = createHash('sha256').digest('hex');
   const directory = await mkdtemp(join(tmpdir(), 'empty-delivery-'));
   const order = {deliveries: [{delivery_id: 'delivery-empty', files: [
-    {name: 'errors.jsonl', size: 0, sha256: emptySha256, url: '/api/v1/dataset-orders/order-a/deliveries/delivery-empty/files/errors.jsonl'},
+    {name: 'errors.jsonl', size: 0, sha256: emptySha256, url: '/api/v1/batches/order-a/deliveries/delivery-empty/files/errors.jsonl'},
   ]}]};
   const transport = {stream() { throw new Error('An empty file does not need a request.'); }};
   const [file] = await downloadDelivery(transport, order, directory);
