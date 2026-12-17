@@ -1,6 +1,6 @@
 # API contracts and clients
 
-Source candidate `@reliquary/api` 0.14.0 contains versioned batch (generation) and evaluation contracts, runtime validators, TypeScript clients and bounded fetch transports. It is for customer integrations and the platform's existing browser transport. It does not provision capacity or enable services.
+Source candidate `@reliquary/api` 0.14.1 contains versioned batch (generation) and evaluation contracts, runtime validators, TypeScript clients and bounded fetch transports. It is for customer integrations and the platform's existing browser transport. It does not provision capacity or enable services.
 
 Use the [public HTTP reference](https://app.reliqua.ai/docs/api-reference/overview) for current platform routes and access requirements. Use the [contract index](contracts/README.md) for this package's exact OpenAPI files, exports and coverage. The source is [MIT licensed](LICENSE). Install a reviewed source build or local tarball; the manifest retains `private: true` to prevent npm registry publication. Security reports use the private channels described in [SECURITY.md](SECURITY.md).
 
@@ -25,10 +25,10 @@ npm test
 npm pack
 ```
 
-This produces `reliquary-api-0.14.0.tgz`. Record and verify its checksum when handing off the reviewed artifact. Install that local tarball for the CLI:
+This produces `reliquary-api-0.14.1.tgz`. Record and verify its checksum when handing off the reviewed artifact. Install that local tarball for the CLI:
 
 ```sh
-npm install --global ./reliquary-api-0.14.0.tgz
+npm install --global ./reliquary-api-0.14.1.tgz
 reliqua doctor
 reliqua compute list --gpu H200 --limit 20 --json
 reliqua inventory --json
@@ -49,7 +49,7 @@ Public reads use the existing APIs without sending credentials. `createPublicCli
 
 Use `--json` for machine output. Errors are structured JSON on stderr with safe request diagnostics. Exit codes are 0 for a successful read (including empty/unavailable catalogs), 1 for a failed command/request and 2 for invalid arguments. `--origin`/`RELIQUARY_API_URL` support HTTPS origins and loopback HTTP; `--timeout` is a bounded request deadline in milliseconds. Skill installation is repeatable and refuses to overwrite local edits or symlink destinations. Remove the chosen skill folders separately; `npm uninstall --global @reliquary/api` removes the client.
 
-This 0.14.0 source candidate ships matching bundled instructions; repository visibility, hosted release manifests and registry publication remain separate release decisions. Existing 0.7 hosted artifacts remain a separate immutable release. Reconnect a host only when explicitly adopting the reviewed candidate.
+This 0.14.1 source candidate ships matching bundled instructions; repository visibility, hosted release manifests and registry publication remain separate release decisions. Existing 0.7 hosted artifacts remain a separate immutable release. Reconnect a host only when explicitly adopting the reviewed candidate.
 
 ## Connection and version boundaries
 
@@ -69,11 +69,11 @@ The package version, each wire protocol and the artifact installed by a consumer
 
 | Package / consumer | Covered contract artifacts | Meaning |
 | --- | --- | --- |
-| This source package, `0.14.0` | Generation `0.4.0`, evaluations `0.3.0`, jobs `0.2.0` (internal subpath), OpenAI-compatible Batch `0.1.0` | Defines the exports and helpers described here; it is not evidence of a deployed service or consumer upgrade. |
+| This source package, `0.14.1` | Generation `0.4.0`, evaluations `0.3.0`, jobs `0.2.0` (internal subpath), OpenAI-compatible Batch `0.1.0` | Defines the exports and helpers described here; it is not evidence of a deployed service or consumer upgrade. |
 | Older platform pin `vendor/api-client-0.2.2.tgz` | Generation and jobs exports | A consumer retaining this pin does not acquire the newer evaluation exports by reading this README. |
 | A reviewed consumer artifact | Inspect its manifest, lockfile, version and integrity | Upgrade explicitly; never replace a tarball under an unchanged version or assume source `main` is installed. |
 
-For SDK use, copy the reviewed `reliquary-api-0.14.0.tgz` into the consuming project as `vendor/api-client-0.14.0.tgz`, then run `npm install --save-exact ./vendor/api-client-0.14.0.tgz` there. Keep its manifest and lockfile together so the version and integrity pin agree. No public registry is required. The clients, CLI and examples require Node.js 22 or later. The checkpoint helper retains up to 24 fixed-set requests under one aggregate approval and polls pending orders every 30 seconds; verified reports use digest-pinned sidecars.
+For SDK use, copy the reviewed `reliquary-api-0.14.1.tgz` into the consuming project as `vendor/api-client-0.14.1.tgz`, then run `npm install --save-exact ./vendor/api-client-0.14.1.tgz` there. Keep its manifest and lockfile together so the version and integrity pin agree. No public registry is required. The clients, CLI and examples require Node.js 22 or later. The checkpoint helper retains up to 24 fixed-set requests under one aggregate approval and polls pending orders every 30 seconds; verified reports use digest-pinned sidecars.
 
 Generation contract 0.4.0 moves batches to `/api/v1/batches` and reads the v1 list, object and catalogue shapes. Release 0.14.0 drops the retired helpers from the package root and the CLI; `@reliquary/api/jobs` stays as a subpath for the platform's own job fleet. `createPublicClient().models()` and `.environments({ source, task })` read the paged public lists `GET /api/v1/models` and `GET /api/v1/environments`, which name the models and the sources or environments a quote accepts (the batch catalogue keeps only ordering state and limits). `createBatchFileClient(transport).list({ limit, cursor })` pages the file list. Batch and evaluation order lists accept orders on customer environment versions (`customer:<account>/<name>@<sha256>`). Evaluations contract 0.3.0 names the `object` field of the catalogue and the webhook-secret answer and documents the optional `Idempotency-Key` on quotes and webhook-secret. Environment objects name their provenance `upstream` (it was `source`; `source` is now `catalog` or `customer`). Generation contract 0.4.0 also pages `GET /api/v1/files` (`limit`, `cursor`, `has_more`, `next_cursor`). Evaluations on a customer's file carry `purpose` and `grader` on the quote and `purpose` and `evaluation` on the order. Evaluations contract 0.2.0 adds `verification` to forced-draw quotes and orders. The new OpenAI-compatible Batch contract 0.1.0 (`@reliquary/api/openai-batch/openapi`) describes `/api/openai/v1/files` and `/api/openai/v1/batches` for the official OpenAI SDKs; this package has no client for it. Jobs retains the wire version listed above. The bounded evaluation transport now rejects the HTTP-only webhook-secret rotation path. Direct generation/evaluation transport mutations classify HTTP 408 as `outcome_unknown`, preserving the original key and response diagnostics without retrying.
 
