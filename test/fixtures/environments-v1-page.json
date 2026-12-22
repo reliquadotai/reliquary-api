@@ -1,0 +1,810 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "object": "environment",
+   "id": "envscaler_tools_v2",
+   "source": "catalog",
+   "name": "envscaler_tools_v2",
+   "kind": "suite",
+   "description": "Stateful tool-use worlds (EnvScaler), split by world.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 7825
+   },
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": 1296
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 7225,
+     "end": 7825
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-deepswe",
+   "source": "catalog",
+   "name": "reliquary-deepswe",
+   "kind": "episode",
+   "description": "DeepSWE v1.1 (Datacurve's 113 tasks).",
+   "uses": [
+    "eval"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "eval",
+     "split": "*",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "eval": [
+     "*"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-nl2repo",
+   "source": "catalog",
+   "name": "reliquary-nl2repo",
+   "kind": "episode",
+   "description": "NL2Repo-Bench.",
+   "uses": [
+    "eval"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "eval",
+     "split": "*",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "eval": [
+     "*"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-swe",
+   "source": "catalog",
+   "name": "reliquary-swe",
+   "kind": "episode",
+   "description": "Software engineering in a sandboxed repository (bash harness).",
+   "uses": [
+    "batch",
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 18546
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 9276
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 9276,
+     "end": 11248
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 11248,
+     "end": 11448
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 11448,
+     "end": 18546
+    },
+    {
+     "use": "eval",
+     "split": "eval",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "eval": [
+     "eval"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-swebench-pro",
+   "source": "catalog",
+   "name": "reliquary-swebench-pro",
+   "kind": "episode",
+   "description": "SWE-bench Pro V2 (Scale AI, public set).",
+   "uses": [
+    "eval"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "eval",
+     "split": "*",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "eval": [
+     "*"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-terminal",
+   "source": "catalog",
+   "name": "reliquary-terminal",
+   "kind": "episode",
+   "description": "Terminal tasks (TMax-15K) in a sandbox (bash harness).",
+   "uses": [
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "tmax_rl",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "eval",
+     "split": "tmax_sft",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "tmax_rl"
+    ],
+    "eval": [
+     "tmax_sft"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary-terminal-bench",
+   "source": "catalog",
+   "name": "reliquary-terminal-bench",
+   "kind": "episode",
+   "description": "Terminal-Bench 2.1.",
+   "uses": [
+    "eval"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "eval",
+     "split": "*",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "eval": [
+     "*"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_code_v1",
+   "source": "catalog",
+   "name": "reliquary_code_v1",
+   "kind": "single_turn",
+   "description": "Python programming (OpenCodeInstruct curation), hidden tests.",
+   "uses": [
+    "batch",
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": true,
+   "lengths": {
+    "train": 2481806
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 200000
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 200000,
+     "end": 2381806
+    },
+    {
+     "use": "eval",
+     "split": "train",
+     "start": 2381806,
+     "end": 2481806
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "eval": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_competitive_code_v1",
+   "source": "catalog",
+   "name": "reliquary_competitive_code_v1",
+   "kind": "single_turn",
+   "description": "Competitive programming, judged on hidden tests.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 8792
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 4181
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 4181,
+     "end": 6899
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 6899,
+     "end": 8792
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_dapo_math_v1",
+   "source": "catalog",
+   "name": "reliquary_dapo_math_v1",
+   "kind": "single_turn",
+   "description": "Competition math (DAPO-Math-17k), boxed answers.",
+   "uses": [
+    "batch",
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": true,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "eval",
+     "split": "eval",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "eval": [
+     "eval"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_general_v1",
+   "source": "catalog",
+   "name": "reliquary_general_v1",
+   "kind": "single_turn",
+   "description": "General chat, safety, instruction and structured-output prompts.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 30141
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 30141,
+     "end": 51965
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 66291,
+     "end": 70971
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 71720,
+     "end": 82808
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 84587,
+     "end": 86967
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 87540,
+     "end": 93067
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 94476,
+     "end": 101778
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 101778,
+     "end": 107165
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_hard_math_v1",
+   "source": "catalog",
+   "name": "reliquary_hard_math_v1",
+   "kind": "single_turn",
+   "description": "Hard math in three difficulty tiers.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 23227
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 15749
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 15749,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_instruction_following_v1",
+   "source": "catalog",
+   "name": "reliquary_instruction_following_v1",
+   "kind": "single_turn",
+   "description": "Instruction following with checkable constraints.",
+   "uses": [
+    "batch",
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": true,
+   "lengths": {
+    "train": 29435
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 20000
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 20000,
+     "end": null
+    },
+    {
+     "use": "eval",
+     "split": "eval",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "eval": [
+     "eval"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_logic_v2",
+   "source": "catalog",
+   "name": "reliquary_logic_v2",
+   "kind": "single_turn",
+   "description": "Generated logic puzzles answered in JSON.",
+   "uses": [
+    "batch",
+    "eval",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": true,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "eval",
+     "split": "eval",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "eval": [
+     "eval"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_science_v1",
+   "source": "catalog",
+   "name": "reliquary_science_v1",
+   "kind": "single_turn",
+   "description": "Science questions.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 10871
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": null
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_telecom_solo_v1",
+   "source": "catalog",
+   "name": "reliquary_telecom_solo_v1",
+   "kind": "suite",
+   "description": "Telecom support tickets, single agent (v1 layout).",
+   "uses": [
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {},
+   "ranges": [
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 0,
+     "end": null
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "object": "environment",
+   "id": "reliquary_telecom_solo_v2",
+   "source": "catalog",
+   "name": "reliquary_telecom_solo_v2",
+   "kind": "suite",
+   "description": "Telecom support tickets, single agent; SFT first then RL.",
+   "uses": [
+    "batch",
+    "rl"
+   ],
+   "planned_uses": [],
+   "orders": false,
+   "lengths": {
+    "train": 1713
+   },
+   "ranges": [
+    {
+     "use": "batch",
+     "split": "train",
+     "start": 0,
+     "end": 1220
+    },
+    {
+     "use": "rl",
+     "split": "train",
+     "start": 1220,
+     "end": 1713
+    }
+   ],
+   "splits": {
+    "rl": [
+     "train"
+    ],
+    "batch": [
+     "train"
+    ]
+   },
+   "batch": null
+  },
+  {
+   "id": "customer:reliquary-catalog/imported-no-kind@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "object": "environment",
+   "name": "imported-no-kind",
+   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "bytes": 2048,
+   "kind": null,
+   "status": "qualified",
+   "reason": null,
+   "detail": null,
+   "examples": [],
+   "uses": [
+    "eval"
+   ],
+   "image_digest": null,
+   "prompt_set": {
+    "count": 40,
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "refused": 1,
+    "verified": null,
+    "excluded": null
+   },
+   "cost": null,
+   "created_at": "1970-01-01T00:01:40.000Z",
+   "qualified_at": "1970-01-01T00:01:50.000Z",
+   "license": "MIT",
+   "source": "catalog",
+   "upstream": {
+    "hub": "huggingface",
+    "owner": "FineEnvs",
+    "name": "family"
+   },
+   "public": true,
+   "listed": true,
+   "published_at": "1970-01-01T00:02:10.000Z",
+   "verified": null,
+   "verified_at": null,
+   "excluded": null
+  },
+  {
+   "id": "customer:synthetic-owner/support-tickets@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "object": "environment",
+   "name": "support-tickets",
+   "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+   "bytes": 2048,
+   "kind": "agentic",
+   "status": "qualified",
+   "reason": null,
+   "detail": null,
+   "examples": [
+    {
+     "prompt": "Reset my password"
+    }
+   ],
+   "uses": [
+    "eval",
+    "rl"
+   ],
+   "image_digest": null,
+   "prompt_set": {
+    "count": 12,
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "refused": 0,
+    "verified": true,
+    "excluded": null
+   },
+   "cost": {
+    "usd_per_episode": 0.01
+   },
+   "created_at": "1970-01-01T00:01:40.000Z",
+   "qualified_at": "1970-01-01T00:01:50.000Z",
+   "license": "Apache-2.0",
+   "source": "customer",
+   "upstream": null,
+   "public": true,
+   "listed": true,
+   "published_at": "1970-01-01T00:02:00.000Z",
+   "verified": true,
+   "verified_at": null,
+   "excluded": null
+  }
+ ],
+ "has_more": false,
+ "next_cursor": null
+}

@@ -16,7 +16,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const REV = 'c'.repeat(40);
 const fileQuoteInput = { model: 'org/model', revision: REV, input_file_id: 'file-abc', max_new_tokens: 512, output_format: 'openai_jsonl' };
 const fileQuote = {
-  quote_id: 'quote-f', price_usd: 1.25, est_price_usd: 0.75, est_tokens: 100, max_tokens: 200, eta_hours: 1, max_hours: 2,
+  object: 'batch_quote', id: 'quote-f', price_usd: 1.25, est_price_usd: 0.75, est_tokens: 100, max_tokens: 200, eta_hours: 1, max_hours: 2,
   expires_at: '2030-01-01T00:00:00Z', model: 'org/model', revision: REV, input_file_id: 'file-abc', prompt_count: 2,
   samples_per_prompt: 1, max_new_tokens: 512, sampling: { temperature: 1, top_p: 0.95, top_k: 20, min_p: 0, max_tokens: 512, seed: 7, n: 1 },
   line_errors: 1, preview: [{ custom_id: 'r-1', prompt_tokens: 12, text: '<|user|>hi\n<|assistant|>' }], pricing: { mode: 'any_model' },
@@ -40,11 +40,11 @@ test('file quotes parse with their own identity and bind to the request', () => 
 });
 
 test('file orders keep their file identity and owned delivery links', () => {
-  const { quote_id, price_usd, est_price_usd, est_tokens, max_tokens, eta_hours, max_hours, expires_at, line_errors, preview, pricing, ...fields } = fileQuote;
-  const order = { ...fields, id: 'order-f', status: 'delivered', price_usd: 1.25, cancel_requested: false, status_reason: null, needs_attention: false,
+  const { object: _o, id: _i, price_usd, est_price_usd, est_tokens, max_tokens, eta_hours, max_hours, expires_at, line_errors, preview, pricing, ...fields } = fileQuote;
+  const order = { ...fields, object: 'batch', id: 'order-f', status: 'delivered', price_usd: 1.25, cancel_requested: false, status_reason: null, needs_attention: false,
     progress: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:01Z', finished_at: null, refunded_usd: 0.1,
     deliveries: [{ delivery_id: 'dl-order-f', files: [{ name: 'output-00000.jsonl', size: 3, sha256: 'a'.repeat(64),
-      url: '/api/v1/dataset-orders/order-f/deliveries/dl-order-f/files/output-00000.jsonl' }] }] };
+      url: '/api/v1/batches/order-f/deliveries/dl-order-f/files/output-00000.jsonl' }] }] };
   const parsed = parseGenerationOrderDetail(order);
   assert.equal(parsed.input_file_id, 'file-abc');
   assert.equal(parsed.sampling.seed, 7);
@@ -107,7 +107,7 @@ function fakePlatform() {
         const { parts, content, failNext, ...doc } = files.get(m[1]);
         return json(200, doc);
       }
-      if ((m = request.url.match(/^\/api\/v1\/dataset-orders\/order-f\/deliveries\/dl-1\/files\/(.+)$/))) {
+      if ((m = request.url.match(/^\/api\/v1\/batches\/order-f\/deliveries\/dl-1\/files\/(.+)$/))) {
         const content = delivered.get(decodeURIComponent(m[1]));
         const start = request.headers.range ? Number(request.headers.range.match(/^bytes=(\d+)-$/)[1]) : 0;
         response.statusCode = start ? 206 : 200;
@@ -160,8 +160,8 @@ test('a delivery is written to disk, resumed by Range and checked against its sh
   try {
     const transport = createGenerationTransport({ origin: `http://127.0.0.1:${fake.server.address().port}`, apiKey: 'test-key' });
     const order = { deliveries: [{ delivery_id: 'dl-1', files: [
-      { name: 'output-00000.jsonl', size: output.length, sha256: sha(output), url: '/api/v1/dataset-orders/order-f/deliveries/dl-1/files/output-00000.jsonl' },
-      { name: 'report.json', size: report.length, sha256: null, url: '/api/v1/dataset-orders/order-f/deliveries/dl-1/files/report.json' },
+      { name: 'output-00000.jsonl', size: output.length, sha256: sha(output), url: '/api/v1/batches/order-f/deliveries/dl-1/files/output-00000.jsonl' },
+      { name: 'report.json', size: report.length, sha256: null, url: '/api/v1/batches/order-f/deliveries/dl-1/files/report.json' },
     ] }] };
     const dir = await mkdtemp(join(tmpdir(), 'deliv-'));
     // A previous run stopped half way: the rest is fetched from that offset.
@@ -178,7 +178,7 @@ test('a delivery is written to disk, resumed by Range and checked against its sh
     assert.equal(fake.seen.length, before);
     // A file whose bytes do not match its hash is set aside, never kept under its name.
     const bad = { deliveries: [{ delivery_id: 'dl-1', files: [{ ...order.deliveries[0].files[0], name: 'report.json', size: report.length, sha256: 'b'.repeat(64),
-      url: '/api/v1/dataset-orders/order-f/deliveries/dl-1/files/report.json' }] }] };
+      url: '/api/v1/batches/order-f/deliveries/dl-1/files/report.json' }] }] };
     const other = await mkdtemp(join(tmpdir(), 'deliv-'));
     await assert.rejects(downloadDelivery(transport, bad, other), /sha256/);
     await assert.rejects(stat(join(other, 'dl-1', 'report.json')));
@@ -189,7 +189,7 @@ test('a delivery is written to disk, resumed by Range and checked against its sh
 test('the transport refuses part uploads outside the part route and oversized parts', async () => {
   let calls = 0;
   const transport = createGenerationTransport({ apiKey: 'test-key', fetch: async () => { calls++; return new Response('{}'); } });
-  await assert.rejects(transport.putPart('/api/v1/dataset-orders/quotes', new Uint8Array(3)), e => e.code === 'invalid_route');
+  await assert.rejects(transport.putPart('/api/v1/batches/quotes', new Uint8Array(3)), e => e.code === 'invalid_route');
   await assert.rejects(transport.putPart('/api/v1/files/file-a/parts/1', new Uint8Array(65 * 1024 * 1024)), e => e.code === 'request_too_large');
   await assert.rejects(transport.request('/api/v1/files/file-a/parts/1', { method: 'POST', body: '{}' }), e => e.code === 'invalid_route');
   await assert.rejects(transport.request('/api/v1/files?purpose=other'), e => e.code === 'invalid_route');
@@ -209,7 +209,7 @@ test('a streamed download is bounded by its headers, not by the time its body ta
   try {
     const transport = createGenerationTransport({ origin: `http://127.0.0.1:${server.address().port}`, apiKey: 'test-key', timeoutMs: 100 });
     const order = { deliveries: [{ delivery_id: 'dl-1', files: [{ name: 'a.jsonl', size: 64, sha256: sha(body),
-      url: '/api/v1/dataset-orders/order-f/deliveries/dl-1/files/a.jsonl' }] }] };
+      url: '/api/v1/batches/order-f/deliveries/dl-1/files/a.jsonl' }] }] };
     const dir = await mkdtemp(join(tmpdir(), 'slow-'));
     const [file] = await downloadDelivery(transport, order, dir);
     assert.equal(file.verified, true);

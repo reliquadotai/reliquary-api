@@ -96,6 +96,8 @@ export async function readCheckpointJournal(path) {
   } finally { await handle.close(); }
   requireValue(state && Array.isArray(state.entries) && state.entries.length >= 1 && state.entries.length <= 24, 'Invalid checkpoint journal.');
   for (const entry of state.entries) {
+    // Journals written before v1 retain the quote under quote_id.
+    if (entry.quote && entry.quote.id === undefined && entry.quote.quote_id !== undefined) entry.quote.id = entry.quote.quote_id;
     if (!entry.result) continue;
     const result = entry.result;
     let raw = result.report_json;
@@ -165,7 +167,7 @@ function assertFrozenQuote(quote, input, set) {
 }
 
 function assertOrder(order, entry) {
-  requireValue(order.quote_id === entry.quote.quote_id && order.client_ref === entry.client_ref, 'Receipt quote or client reference changed.');
+  requireValue(order.quote_id === entry.quote.id && order.client_ref === entry.client_ref, 'Receipt quote or client reference changed.');
   for (const key of ['model', 'model_access', 'mode', 'envs', 'sampling', 'thinking', 'max_new_tokens', 'harness', 'max_turns', 'max_episode_tokens', 'episode_timeout_seconds', 'protocol', 'protocol_json', 'protocol_sha256', 'protocol_bindings'])
     requireValue(equal(order[key], entry.quote[key]), `Receipt ${key} does not match the retained quote.`);
 }
@@ -213,9 +215,9 @@ export async function runCheckpointEvaluation(configValue, options) {
     // Reconciliation never depends on the current catalog or a new quote.
     for (const entry of state.entries) {
       if (!entry.quote || entry.order_id) continue;
-      const result = await boundedRead(() => client.orders({ quote_id: entry.quote.quote_id, client_ref: entry.client_ref }, signal), { signal, sleep });
-      requireValue(result.evaluations.length <= 1, 'Multiple receipts match this original confirmation; operator reconciliation is required.');
-      if (result.evaluations.length) { assertOrder(result.evaluations[0], entry); entry.order_id = result.evaluations[0].id; entry.phase = 'ordered'; await save(); }
+      const result = await boundedRead(() => client.list({ quote_id: entry.quote.id, client_ref: entry.client_ref }, signal), { signal, sleep });
+      requireValue(result.data.length <= 1, 'Multiple receipts match this original confirmation; operator reconciliation is required.');
+      if (result.data.length) { assertOrder(result.data[0], entry); entry.order_id = result.data[0].id; entry.phase = 'ordered'; await save(); }
     }
     let catalog;
     if (state.entries.some(entry => !entry.quote)) catalog = await boundedRead(() => client.catalog(signal), { signal, sleep });
@@ -231,11 +233,11 @@ export async function runCheckpointEvaluation(configValue, options) {
     }
     const total = state.entries.reduce((sum, e) => sum + Math.round(e.quote.price_usd * 1e6), 0);
     requireValue(Number.isSafeInteger(total), 'Quoted total exceeds the supported cost limit.');
-    if (state.approval) requireValue(state.approval.max_total_usd === config.max_total_usd && equal(state.approval.quote_ids, state.entries.map(e => e.quote.quote_id)), 'An attempted confirmation must retain its original exact quote approval and ceiling.');
+    if (state.approval) requireValue(state.approval.max_total_usd === config.max_total_usd && equal(state.approval.quote_ids, state.entries.map(e => e.quote.id)), 'An attempted confirmation must retain its original exact quote approval and ceiling.');
     if (confirm) {
       requireValue(total <= Math.floor(config.max_total_usd * 1e6), 'Quoted total exceeds the explicitly approved cost ceiling.');
       state.config.max_total_usd = config.max_total_usd;
-      state.approval ??= { quote_ids: state.entries.map(e => e.quote.quote_id), max_total_usd: config.max_total_usd, approved_at: Date.now() };
+      state.approval ??= { quote_ids: state.entries.map(e => e.quote.id), max_total_usd: config.max_total_usd, approved_at: Date.now() };
       await save();
     }
     for (const entry of state.entries) {
@@ -244,7 +246,7 @@ export async function runCheckpointEvaluation(configValue, options) {
       // These exact values are durable before the financial request is sent.
       entry.phase = 'submitting'; entry.submitted_at = Date.now(); await save();
       try {
-        const order = await client.create(entry.quote.quote_id, entry.request_key, entry.client_ref);
+        const order = await client.create(entry.quote.id, entry.request_key, entry.client_ref);
         assertOrder(order, entry); entry.order_id = order.id; entry.phase = 'ordered'; await save();
       } catch (error) {
         entry.phase = 'confirmation_unresolved';
@@ -287,7 +289,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const origin = new URL(process.env.EVALUATIONS_API_ORIGIN ?? 'https://api.reliqua.ai').origin;
     const credentialContext = hash(canonicalEvaluationJson({ origin, credential_sha256: hash(process.env.EVALUATIONS_API_KEY) }));
     const state = await runCheckpointEvaluation(config, { journalPath: resolve(rest[1]), credentialContext, client: createEvaluationClient(transport.request), transport, confirm });
-    process.stdout.write(JSON.stringify({ schema_version: 1, checkpoint_step: state.config.checkpoint_step, model: { repo: state.config.requests[0].model, revision: state.config.requests[0].revision }, quoted_total_usd: state.entries.reduce((n, e) => n + e.quote.price_usd, 0), evaluations: state.entries.map(entry => ({ id: entry.order_id, client_ref: entry.client_ref, quote_id: entry.quote?.quote_id, price_usd: entry.quote?.price_usd, quote_expires_at: entry.quote?.expires_at, phase: entry.phase, status: entry.status ?? null, complete: entry.result?.order.complete ?? null, protocol_sha256: entry.quote?.protocol_sha256, metrics: entry.result?.report.envs ?? null, files: entry.result?.order.files ?? [] })) }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ schema_version: 1, checkpoint_step: state.config.checkpoint_step, model: { repo: state.config.requests[0].model, revision: state.config.requests[0].revision }, quoted_total_usd: state.entries.reduce((n, e) => n + e.quote.price_usd, 0), evaluations: state.entries.map(entry => ({ id: entry.order_id, client_ref: entry.client_ref, quote_id: entry.quote?.id, price_usd: entry.quote?.price_usd, quote_expires_at: entry.quote?.expires_at, phase: entry.phase, status: entry.status ?? null, complete: entry.result?.order.complete ?? null, protocol_sha256: entry.quote?.protocol_sha256, metrics: entry.result?.report.envs ?? null, files: entry.result?.order.files ?? [] })) }, null, 2) + '\n');
     if (state.entries.some(entry => !entry.result)) process.exitCode = 2;
   } catch (error) {
     process.stderr.write(JSON.stringify({ error: error.code ?? 'checkpoint_evaluation_failed', message: error.code ? 'Inspect the retained journal and original confirmation before retrying.' : error.message, status: error.status ?? null, request_id: error.requestId ?? null, retry_key: error.retryKey ?? null }) + '\n');

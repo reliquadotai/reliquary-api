@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEvaluationClient, createEvaluationTransport, parseEvaluationCatalog, parseEvaluationQuoteInput, parseEvaluationOrder, parseEvaluationReport, evaluationRequests, GenerationApiError, verifyEvaluationProtocol } from '../dist/index.js';
+import { createEvaluationClient, createEvaluationTransport, parseEvaluationCatalog, parseEvaluationQuoteInput, parseEvaluationOrder, parseEvaluationOrders, parseEvaluationQuote, parseEvaluationReport, evaluationRequests, GenerationApiError, verifyEvaluationProtocol } from '../dist/index.js';
 import { fixture, sha } from './evaluation-fixture.mjs';
 
 test('evaluation DTOs preserve real counts, clocks and unknown diagnostics', () => {
   const f = fixture();
   parseEvaluationCatalog(f.catalog); parseEvaluationQuoteInput(f.input);
-  const order = parseEvaluationOrder({ evaluation: f.order });
+  const order = parseEvaluationOrder(f.order);
   const report = parseEvaluationReport(f.report, order);
   assert.equal(report.created_at, f.report.created_at);
   assert.equal(report.envs.test.n_problems_graded, 2);
@@ -49,20 +49,20 @@ test('raw producer protocol bytes are authoritative across integral floats and n
 test('single-attempt create retains exact key and treats a wrong receipt as unknown', async () => {
   const f = fixture(), seen = [];
   const client = createEvaluationClient(async (path, init) => { seen.push({ path, init }); throw new TypeError('lost acknowledgement'); });
-  await assert.rejects(client.create(f.quote.quote_id, 'original-request-key-0001', f.order.client_ref), e => e instanceof GenerationApiError && e.code === 'outcome_unknown' && e.retryKey === 'original-request-key-0001');
+  await assert.rejects(client.create(f.quote.id, 'original-request-key-0001', f.order.client_ref), e => e instanceof GenerationApiError && e.code === 'outcome_unknown' && e.retryKey === 'original-request-key-0001');
   assert.equal(seen.length, 1);
-  assert.deepEqual(JSON.parse(seen[0].init.body), { quote_id: f.quote.quote_id, client_ref: f.order.client_ref });
-  const wrong = createEvaluationClient(async () => ({ evaluation: { ...f.order, quote_id: 'another-quote' } }));
-  await assert.rejects(wrong.create(f.quote.quote_id, 'original-request-key-0001', f.order.client_ref), e => e.code === 'outcome_unknown');
+  assert.deepEqual(JSON.parse(seen[0].init.body), { quote_id: f.quote.id, client_ref: f.order.client_ref });
+  const wrong = createEvaluationClient(async () => ({ ...f.order, quote_id: 'another-quote' }));
+  await assert.rejects(wrong.create(f.quote.id, 'original-request-key-0001', f.order.client_ref), e => e.code === 'outcome_unknown');
 });
 
 test('owned reconciliation filters preserve exact quote and caller reference', async () => {
   const f = fixture(), ref = 'job:/set+1=@a', paths = [];
   f.order.client_ref = ref;
-  const client = createEvaluationClient(async path => { paths.push(path); return { evaluations: [f.order] }; });
-  assert.equal((await client.orders({ quote_id: 'quote-a', client_ref: ref })).evaluations.length, 1);
+  const client = createEvaluationClient(async path => { paths.push(path); return { object: 'list', data: [f.order], has_more: false, next_cursor: null }; });
+  assert.equal((await client.list({ quote_id: 'quote-a', client_ref: ref })).data.length, 1);
   assert.equal(new URL(paths[0], 'https://example.test').searchParams.get('client_ref'), ref);
-  await assert.rejects(client.orders({ quote_id: 'another-quote' }));
+  await assert.rejects(client.list({ quote_id: 'another-quote' }));
 });
 
 test('evaluation transport remains route-scoped, bounded and redirect-safe', async () => {
@@ -70,8 +70,13 @@ test('evaluation transport remains route-scoped, bounded and redirect-safe', asy
   const transport = createEvaluationTransport({ origin: 'https://example.test', apiKey: 'evaluation-secret', fetch: async (url, init) => { seen.push({ url, init }); return new Response('{}'); } });
   await transport.request('/api/v1/evaluations/catalog');
   assert.equal(seen[0].init.headers.has('Authorization'), false);
-  const request = evaluationRequests().orders({ quote_id: 'quote-a', client_ref: 'job:/set+1=@a' });
+  const request = evaluationRequests().list({ quote_id: 'quote-a', client_ref: 'job:/set+1=@a' });
   await transport.request(request.path, { headers: { Cookie: 'do-not-send' } });
+  await transport.request(evaluationRequests().list({ limit: 100, cursor: 'abc.def' }).path);
+  assert.equal(seen[2].url.toString().endsWith('/api/v1/evaluations?limit=100&cursor=abc.def'), true);
+  await assert.rejects(transport.request('/api/v1/evaluations?limit=101'), e => e.code === 'invalid_route');
+  await assert.rejects(transport.request('/api/v1/evaluations?cursor=a%20b'), e => e.code === 'invalid_route');
+  seen.pop();
   assert.equal(seen[1].init.headers.get('Authorization'), 'Bearer evaluation-secret');
   assert.equal(seen[1].init.headers.has('Cookie'), false);
   assert.equal(seen[1].init.redirect, 'manual');
@@ -84,7 +89,7 @@ test('evaluation transport remains route-scoped, bounded and redirect-safe', asy
 });
 
 test('report verification refuses other checkpoints, sets, digests, counts and producer objects', () => {
-  const f = fixture(), order = parseEvaluationOrder({ evaluation: f.order });
+  const f = fixture(), order = parseEvaluationOrder(f.order);
   const changes = [r => r.provenance.revision = 'b'.repeat(40), r => r.eval_id = 'other', r => r.provenance.sets[0].protocol_sha256 = '0'.repeat(64), r => r.envs.test.expected_rows++, r => r.protocol_sha256 = '0'.repeat(64), r => r.protocol_json += ' '];
   for (const change of changes) { const report = structuredClone(f.report); change(report); assert.throws(() => parseEvaluationReport(report, order)); }
   const partial = structuredClone(f.report); partial.complete = partial.envs.test.complete = false; partial.envs.test.graded_rows--; partial.envs.test.missing_rows++;
@@ -108,10 +113,29 @@ test('legacy v2 reports remain readable without qualifying a pinned comparison',
   for (const field of ['protocol', 'protocol_json', 'protocol_sha256', 'protocol_bindings']) { delete f.order[field]; delete f.report[field]; }
   delete f.report.provenance.model_sha;
   delete f.report.provenance.sets[0].protocol_sha256;
-  const order = parseEvaluationOrder({ evaluation: f.order });
+  const order = parseEvaluationOrder(f.order);
   assert.equal(parseEvaluationReport(f.report, order).protocol_sha256, null);
   f.order.protocol = fixture().protocol;
-  assert.throws(() => parseEvaluationReport(f.report, parseEvaluationOrder({ evaluation: f.order })));
+  assert.throws(() => parseEvaluationReport(f.report, parseEvaluationOrder(f.order)));
   const pinned = fixture(); pinned.report.provenance.model_sha = 'b'.repeat(40);
-  assert.throws(() => parseEvaluationReport(pinned.report, parseEvaluationOrder({ evaluation: pinned.order })));
+  assert.throws(() => parseEvaluationReport(pinned.report, parseEvaluationOrder(pinned.order)));
+});
+
+test('v1 evaluation lists, objects and quotes', () => {
+  const f = fixture();
+  const page = parseEvaluationOrders({ object: 'list', data: [f.order], has_more: false, next_cursor: null });
+  assert.equal(page.data[0].object, 'evaluation');
+  assert.equal(page.has_more, false);
+  assert.throws(() => parseEvaluationOrders({ evaluations: [] }));
+  assert.throws(() => parseEvaluationOrders({ object: 'list', data: [f.order], has_more: true, next_cursor: null }));
+  assert.throws(() => parseEvaluationOrder({ evaluation: f.order }));
+  assert.throws(() => parseEvaluationOrder({ ...f.order, object: undefined }));
+  assert.equal(parseEvaluationQuote(f.quote).id, f.quote.id);
+  assert.equal(parseEvaluationQuote(f.quote).object, 'evaluation_quote');
+  assert.throws(() => parseEvaluationQuote({ ...f.quote, id: undefined, quote_id: 'quote-a' }));
+  assert.throws(() => parseEvaluationQuote({ ...f.quote, object: 'batch_quote' }));
+  assert.equal(evaluationRequests().list({ limit: 100 }).path, '/api/v1/evaluations?limit=100');
+  assert.equal(evaluationRequests().list({ quote_id: 'quote-a', limit: 5, cursor: 'abc.def' }).path, '/api/v1/evaluations?quote_id=quote-a&limit=5&cursor=abc.def');
+  assert.equal(evaluationRequests().list().path, '/api/v1/evaluations');
+  for (const bad of [{ limit: 0 }, { limit: 101 }, { limit: 1.5 }, { cursor: '' }, { cursor: 'a b' }]) assert.throws(() => evaluationRequests().list(bad));
 });
