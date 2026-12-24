@@ -25,7 +25,10 @@ export type BatchFile = {
   /** SHA-256 of the whole file once processed; null until the platform has read a file uploaded in parts. */
   sha256?: string | null;
 };
-export type BatchFileList = { object: 'list'; data: BatchFile[] };
+/** One page of files, newest first; `next_cursor` is null on the last page. */
+export type BatchFileList = { object: 'list'; data: BatchFile[]; has_more: boolean; next_cursor: string | null };
+/** A page of GET /api/v1/files: `limit` 1-100 (the platform defaults to 20), `cursor` from `next_cursor`. */
+export type BatchFileListInput = { purpose?: BatchFilePurpose; limit?: number; cursor?: string };
 export type BatchFilePart = { part: number; etag: string };
 export type BatchFileInput = { filename: string; bytes: number; purpose: BatchFilePurpose };
 
@@ -77,12 +80,16 @@ export function parseBatchFile(value: unknown): BatchFile {
   return file;
 }
 
+const CURSOR = /^[A-Za-z0-9_.=~-]{1,512}$/;
 export function parseBatchFileList(value: unknown): BatchFileList {
   if (!record(value) || (value['object'] !== undefined && value['object'] !== 'list') ||
       !Array.isArray(value['data']) || value['data'].length > 100) fail();
+  // A page without has_more/next_cursor is a whole list (the OpenAI-compatible route).
+  const more = value['has_more'] ?? false, next = value['next_cursor'] ?? null;
+  if (typeof more !== 'boolean' || !(next === null || (typeof next === 'string' && CURSOR.test(next))) || more !== (next !== null)) fail();
   const data = value['data'].map(parseBatchFile);
   if (new Set(data.map(file => file.id)).size !== data.length) fail();
-  return { object: 'list', data };
+  return { object: 'list', data, has_more: more, next_cursor: next as string | null };
 }
 
 export function parseBatchFilePart(value: unknown, part: number): BatchFilePart {
@@ -116,9 +123,15 @@ export function batchFileRequests() {
     },
     complete: (id: string): BatchFileRequest => ({ path: `${root}/${fileId(id)}/complete`, method: 'POST', json: {} }),
     get: (id: string): BatchFileRequest => ({ path: `${root}/${fileId(id)}` }),
-    list: (purpose: BatchFilePurpose = 'batch'): BatchFileRequest => {
+    list: (input: BatchFilePurpose | BatchFileListInput = {}): BatchFileRequest => {
+      const { purpose = 'batch', limit, cursor } = typeof input === 'string' ? { purpose: input } : input;
       if (!BATCH_FILE_PURPOSES.includes(purpose)) throw new Error('Invalid purpose.');
-      return { path: `${root}?purpose=${purpose}` };
+      if (limit !== undefined && !integer(limit, 1, 100)) throw new Error('limit must be an integer from 1 to 100.');
+      if (cursor !== undefined && (typeof cursor !== 'string' || !CURSOR.test(cursor))) throw new Error('cursor must be a next_cursor value.');
+      const query = new URLSearchParams({ purpose });
+      if (limit !== undefined) query.set('limit', String(limit));
+      if (cursor !== undefined) query.set('cursor', cursor);
+      return { path: `${root}?${query}` };
     },
     content: (id: string): BatchFileRequest => ({ path: `${root}/${fileId(id)}/content`, download: true }),
   };
@@ -151,7 +164,8 @@ export function createBatchFileClient(transport: BatchFileTransport) {
       parseBatchFilePart(await transport.putPart(requests.part(id, part).path, bytes, signal), part),
     complete: async (id: string, signal?: AbortSignal) => owned(await json(requests.complete(id), signal), id),
     get: async (id: string, signal?: AbortSignal) => owned(await json(requests.get(id), signal), id),
-    list: async (purpose: BatchFilePurpose = 'batch', signal?: AbortSignal) => parseBatchFileList(await json(requests.list(purpose), signal)),
+    /** One page of files, newest first; pass `next_cursor` back as `cursor` for the next one. */
+    list: async (input: BatchFilePurpose | BatchFileListInput = {}, signal?: AbortSignal) => parseBatchFileList(await json(requests.list(input), signal)),
     contentPath: (id: string) => requests.content(id).path,
   };
 }

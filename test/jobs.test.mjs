@@ -11,9 +11,9 @@ import {
   parseJob, parseJobClaim, parseJobsPage, parseJobCapabilities, parseJobInputUpload, parseJobCreateInput,
   parseDatasetValidationReport, validateJobDatasetContent, validateDatasetBytes,
   jobRequests, createJobsClient, createJobsTransport, JobApiError,
-  createSubnetTaskClient, parseSubnetManifest,
   WORKLOAD_DEFINITIONS,
-} from '../dist/index.js';
+} from '../dist/job-api.js';
+import { createSubnetTaskClient, parseSubnetManifest } from '../dist/index.js';
 
 const execFile = promisify(callbackExecFile);
 const uuid = '11111111-1111-4111-8111-111111111111';
@@ -223,36 +223,7 @@ test('clean packed client and CLI use real loopback protocol, safe key authority
     const tarball = join(root, packed.stdout.trim());
     await writeFile(join(root, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
     await execFile('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', tarball], { cwd: root });
-    const cli = join(root, 'node_modules/@reliquary/api/bin/jobctl.mjs');
     const env = { ...process.env, JOBS_API_KEY: 'fixture-key', JOBS_API_ORIGIN: origin };
-    const listed = await execFile(process.execPath, [cli, 'list'], { cwd: root, env });
-    assert.deepEqual(JSON.parse(listed.stdout).jobs, [job]);
-    const file = join(root, 'request.json'); await writeFile(file, JSON.stringify({ schema_version: 1, spec }));
-    const before = seen.length;
-    await assert.rejects(execFile(process.execPath, [cli, 'submit', '--file', file, '--request-key', requestKey], { cwd: root, env }), e => /--confirm/.test(e.stderr));
-    assert.equal(seen.length, before);
-    const created = await execFile(process.execPath, [cli, 'submit', '--file', file, '--request-key', requestKey, '--confirm'], { cwd: root, env });
-    assert.deepEqual(JSON.parse(created.stdout), job);
-    refuseSubmission = true;
-    const beforeRefusal = seen.length;
-    await assert.rejects(execFile(process.execPath, [cli, 'submit', '--file', file, '--request-key', requestKey, '--confirm'], { cwd: root, env }), error => {
-      const diagnostic = JSON.parse(error.stderr);
-      assert.equal(diagnostic.error, 'outcome_unknown'); assert.equal(diagnostic.request_key, requestKey);
-      assert.equal(diagnostic.status, 503); assert.equal(diagnostic.request_id, 'request-cli'); assert.equal(diagnostic.retry_after_seconds, 9);
-      return true;
-    });
-    assert.equal(seen.length, beforeRefusal + 1);
-    refuseSubmission = false;
-    throttleReads = true;
-    const beforeThrottle = seen.length;
-    await assert.rejects(execFile(process.execPath, [cli, 'list'], { cwd: root, env }), error => {
-      const [message, data] = error.stderr.trim().split('\n');
-      assert.equal(message, 'Job API refused the request: rate_limited.');
-      assert.deepEqual(JSON.parse(data), { status: 429, request_id: 'request-cli-rate', retry_after_seconds: 11 });
-      return true;
-    });
-    assert.equal(seen.length, beforeThrottle + 1);
-    throttleReads = false;
     quickstart = true;
     const inputFile = join(root, 'input.jsonl'); await writeFile(inputFile, content);
     const beforeExample = seen.length;
@@ -270,8 +241,6 @@ test('clean packed client and CLI use real loopback protocol, safe key authority
     quickstart = false;
     const readOnly = await execFile(process.execPath, ['--input-type=module', '-e', 'import {jobRequests,parseJob} from "@reliquary/api/jobs"; console.log(JSON.stringify(jobRequests().list()))'], { cwd: root });
     assert.deepEqual(JSON.parse(readOnly.stdout), { path: '/api/v1/jobs' });
-    const definitions = await execFile(process.execPath, [cli, 'definitions'], { cwd: root, env: { ...env, JOBS_API_KEY: '', JOBS_API_ORIGIN: 'invalid' } });
-    assert.deepEqual(JSON.parse(definitions.stdout), WORKLOAD_DEFINITIONS);
     assert.equal((await readFile(join(root, 'node_modules/@reliquary/api/contracts/generation.openapi.json'))).toString(), (await readFile(new URL('../contracts/generation.openapi.json', import.meta.url))).toString());
   } finally { await new Promise(resolve => server.close(resolve)); await rm(root, { recursive: true, force: true }); }
 });

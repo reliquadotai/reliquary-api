@@ -118,25 +118,25 @@ test('clean packed installation supports public discovery, preserves skill edits
     const listed = await cli(['skills', 'list', '--json']);
     assert.equal(listed.code, 0, listed.stderr);
     const manifest = JSON.parse(listed.stdout);
-    assert.equal(manifest.version, '0.12.0');
+    assert.equal(manifest.version, '0.15.0');
     assert.equal(manifest.executionEnabled, false);
     assert.deepEqual(manifest.skills, OFFICIAL_SKILLS);
     assert.ok(manifest.skills.some(skill => skill.access === 'approval-required' && !skill.interfaces.includes('cli')));
-    const searched = await cli(['skills', 'list', '--search', 'TOKEN', '--category', 'observability', '--interface', 'cli', '--access', 'public-read', '--json']);
+    const searched = await cli(['skills', 'list', '--search', 'ADAPTER', '--category', 'rl', '--interface', 'http', '--access', 'approval-required', '--json']);
     const found = JSON.parse(searched.stdout).skills;
-    assert(found.some(skill => skill.id === 'reliquary-run-token-mix'));
-    assert(found.every(skill => skill.category === 'observability' && skill.interfaces.includes('cli') && skill.access === 'public-read'));
+    assert(found.some(skill => skill.id === 'reliquary-rl'));
+    assert(found.every(skill => skill.category === 'rl' && skill.interfaces.includes('http') && skill.access === 'approval-required'));
     assert.deepEqual(JSON.parse((await cli(['skills', 'list', '--category', 'unknown', '--json'])).stdout).skills, []);
     const closed = JSON.parse((await cli(['skills', 'list', '--state', 'not-yet-available', '--json'])).stdout);
     assert.deepEqual(closed.skills.map(skill => skill.id), OFFICIAL_SKILLS.filter(skill => skill.state === 'not-yet-available').map(skill => skill.id));
     assert.deepEqual(closed.notYetAvailable, closed.skills.map(skill => skill.id));
-    assert.ok(closed.skills.length > 0 && closed.skills.every(skill => skill.availability));
+    assert.deepEqual(closed.skills, []);
     assert.equal((await cli(['skills', 'list', '--state', 'closed'])).code, 2);
-    const instructions = await cli(['skills', 'show', '--skill', 'reliquary-run-token-mix', '--json']);
+    const instructions = await cli(['skills', 'show', '--skill', 'reliquary-batch', '--json']);
     assert.equal(instructions.code, 0, instructions.stderr);
-    assert.equal(JSON.parse(instructions.stdout).instructions, await readFile(join(temp, 'install/node_modules/@reliquary/api/skills/reliquary-run-token-mix/SKILL.md'), 'utf8'));
-    assert.equal((await cli(['skills', 'show', '--skill', 'reliquary-run-token-mix'])).stdout, JSON.parse(instructions.stdout).instructions);
-    const selectedId = 'reliquary-training-start';
+    assert.equal(JSON.parse(instructions.stdout).instructions, await readFile(join(temp, 'install/node_modules/@reliquary/api/skills/reliquary-batch/SKILL.md'), 'utf8'));
+    assert.equal((await cli(['skills', 'show', '--skill', 'reliquary-batch'])).stdout, JSON.parse(instructions.stdout).instructions);
+    const selectedId = 'reliquary-evaluations';
     const filtered = await cli(['skills', 'list', '--skill', selectedId, '--json']);
     assert.deepEqual(JSON.parse(filtered.stdout).skills.map(skill => skill.id), [selectedId]);
     const selected = join(temp, 'selected');
@@ -159,9 +159,7 @@ test('clean packed installation supports public discovery, preserves skill edits
     await mkdir(unsafe);
     await symlink(directory, join(unsafe, OFFICIAL_SKILLS[0].id));
     assert.equal((await cli(['skills', 'install', '--directory', unsafe])).code, 2);
-    const legacy = await run(process.execPath, [join(temp, 'install/node_modules/.bin/jobctl'), '--help']);
-    assert.equal(legacy.code, 0);
-    assert.match(legacy.stdout, /Usage: jobctl/);
+    await assert.rejects(access(join(temp, 'install/node_modules/.bin/jobctl')), error => error.code === 'ENOENT');
   } finally { await new Promise(resolve => server.close(resolve)); await rm(temp, { recursive: true, force: true }); }
 });
 
