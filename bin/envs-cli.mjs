@@ -36,10 +36,11 @@ function checkedOrigin(origin) {
   return url;
 }
 
-function client({ origin, timeoutMs, apiKey, fetchImpl = fetch }) {
+export function apiClient({ origin, timeoutMs, apiKey, fetchImpl = fetch,
+  keyHint = 'Set RELIQUARY_ORDERS_KEY (a workspace key with orders:write) for custom environments.' }) {
   const base = checkedOrigin(origin);
   const request = async (method, path, { auth = false, body, headers = {} } = {}) => {
-    if (auth && !apiKey) fail('Set RELIQUARY_ORDERS_KEY (a workspace key with orders:write) for custom environments.');
+    if (auth && !apiKey) fail(keyHint);
     const h = new Headers({ Accept: 'application/json', ...headers });
     if (auth) h.set('Authorization', `Bearer ${apiKey}`);
     let response;
@@ -245,7 +246,7 @@ async function listing(api, options) {
 }
 
 export async function envsCommand(action, options, context) {
-  const api = client({ origin: context.origin, timeoutMs: context.timeoutMs, apiKey: context.apiKey, fetchImpl: context.fetch });
+  const api = apiClient({ origin: context.origin, timeoutMs: context.timeoutMs, apiKey: context.apiKey, fetchImpl: context.fetch });
   const clock = { sleep: context.sleep ?? (ms => new Promise(r => setTimeout(r, ms))), now: context.now ?? Date.now };
   switch (action) {
     case 'list': return list(api, options);

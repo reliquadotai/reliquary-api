@@ -1,3 +1,4 @@
+import { adapterField } from './adapter-id.js';
 import { parseEvaluationSummary, type EvaluationSummary } from './evaluation-summary.js';
 import { orderQueueFields, quoteCapacityFields, type QuoteCapacity } from './order-capacity.js';
 export type { QuoteCapacity } from './order-capacity.js';
@@ -11,13 +12,15 @@ type BatchConfiguration = {
   thinking: boolean;
 };
 export type BatchQuoteInput =
-  | (BatchConfiguration & ({ source: string } | { revision: string; env: string; sampling?: Partial<BatchSampling> }))
+  | (BatchConfiguration & ({ source: string } | { revision: string; env: string; sampling?: Partial<BatchSampling>; adapter?: string }))
   | FileQuoteInput;
 export const BATCH_OUTPUT_FORMATS = ['parquet', 'openai_jsonl'] as const;
 export type BatchOutputFormat = (typeof BATCH_OUTPUT_FORMATS)[number];
-/** Reference graders of an evaluation on a customer's file: each line then carries a `reference`. */
-export const FILE_GRADERS = ['boxed_math_v1', 'exact_match_v1'] as const;
+/** The graders a quote on a customer's file may name: each line then carries a `reference`. */
+export const FILE_GRADERS = ['boxed_math_v1', 'exact_match_v1', 'numeric_v1', 'choice_v1', 'json_match_v1'] as const;
 export type FileGrader = (typeof FILE_GRADERS)[number];
+/** The grader of a quote or an order as the platform names it: one of FILE_GRADERS, or one added since. */
+export type GraderName = FileGrader | (string & {});
 /** A quote on an uploaded batch file: its lines carry their own messages and sampling. */
 export type FileQuoteInput = {
   model: string;
@@ -27,6 +30,8 @@ export type FileQuoteInput = {
   output_format?: BatchOutputFormat;
   /** Grade every completion against its line's `reference`: the order becomes an evaluation. */
   grader?: FileGrader;
+  /** A `ready` LoRA adapter of the workspace, trained on this model at this revision. */
+  adapter?: string;
 };
 /** The one sampling a file's lines asked for (OpenAI body fields, normalised by the platform). */
 export type FileSampling = {
@@ -75,7 +80,9 @@ export type FileBatchQuote = {
   seed?: number;
   /** Present on evaluations only, with their grader. */
   purpose?: 'eval';
-  grader?: FileGrader;
+  grader?: GraderName;
+  /** The adapter the completions come from; absent on the base model. */
+  adapter?: string;
 };
 type FileIdentity = {
   revision: string;
@@ -85,12 +92,14 @@ type FileIdentity = {
   gpu_count?: number;
   verification?: BatchVerification;
   seed?: number;
+  /** The adapter the completions come from; absent on the base model. */
+  adapter?: string;
   purpose?: 'eval';
   evaluation?: FileEvaluation;
 };
 /** An evaluation on a file: `pending` until the order ends, then `graded` with its summary or `ungraded`. */
 export type FileEvaluation = {
-  grader: FileGrader;
+  grader: GraderName;
   status: 'pending' | 'graded' | 'ungraded';
   /** null until graded; false when samples are missing from the report. */
   complete: boolean | null;
@@ -113,6 +122,7 @@ type PinnedIdentity = {
   env: string;
   gpu_count: number;
   sampling: BatchSampling;
+  adapter?: string;
 };
 export type BatchQuote = FileBatchQuote | (BatchConfiguration & {
   object: 'batch_quote';
@@ -305,12 +315,11 @@ function fileIdentity(v: Record<string, unknown>, by: 'file' | 'env' = 'file') {
     ...(v['gpu_count'] !== undefined ? { gpu_count: v['gpu_count'] as number } : {}),
     ...(v['verification'] !== undefined ? { verification: v['verification'] as BatchVerification } : {}),
     ...(v['seed'] !== undefined ? { seed: v['seed'] as number } : {}),
+    ...adapterField(v),
   };
 }
-const grader = (v: unknown): FileGrader => {
-  if (!FILE_GRADERS.includes(v as FileGrader)) fail();
-  return v as FileGrader;
-};
+// Any name is read as sent: an order graded by a grader added later must not fail its whole list.
+const grader = (v: unknown): GraderName => (text(v, 300) ? v : fail());
 /** order.evaluation of an evaluation on a file. */
 export function parseFileEvaluation(value: unknown): FileEvaluation;
 export function parseFileEvaluation(value: unknown, by: 'env'): CustomerEnvEvaluation;
@@ -458,6 +467,7 @@ function identity(v: Record<string, unknown>): CatalogIdentity | PinnedIdentity 
       top_p: sampling['top_p'] as number,
       top_k: sampling['top_k'] as number,
     },
+    ...adapterField(v),
   };
 }
 export function parseBatchQuote(value: unknown): BatchQuote {

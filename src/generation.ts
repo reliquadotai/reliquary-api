@@ -1,3 +1,4 @@
+import { isAdapterId } from './adapter-id.js';
 import {
   BATCH_OUTPUT_FORMATS, FILE_GRADERS, isFileQuote, type FileGrader, type BatchOutputFormat, type FileQuoteInput,
   parseBatchOrderResponse, parseBatchOrders, parseBatchQuote,
@@ -35,11 +36,11 @@ const fileName = (name: string) => {
   return encodeURIComponent(name);
 };
 
-/** A quote on an uploaded batch file (``input_file_id``): model, its pinned revision, optional budget, format and grader. */
+/** A quote on an uploaded batch file (``input_file_id``): model, its pinned revision, optional budget, format, grader and adapter. */
 export function parseFileQuoteInput(value: unknown): FileQuoteInput {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid quote request.');
   const input = value as Record<string, unknown>;
-  const fields = ['model', 'revision', 'input_file_id', 'max_new_tokens', 'output_format', 'grader'];
+  const fields = ['model', 'revision', 'input_file_id', 'max_new_tokens', 'output_format', 'grader', 'adapter'];
   if (Object.keys(input).some(k => !fields.includes(k)) || typeof input['model'] !== 'string' ||
       !/^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/.test(input['model']) || input['model'].includes('..') ||
       typeof input['revision'] !== 'string' || !/^[a-f0-9]{40}$/.test(input['revision']) ||
@@ -47,7 +48,8 @@ export function parseFileQuoteInput(value: unknown): FileQuoteInput {
       (input['max_new_tokens'] !== undefined && !(typeof input['max_new_tokens'] === 'number' &&
         Number.isSafeInteger(input['max_new_tokens']) && input['max_new_tokens'] >= 16 && input['max_new_tokens'] <= 131_072)) ||
       (input['output_format'] !== undefined && !BATCH_OUTPUT_FORMATS.includes(input['output_format'] as BatchOutputFormat)) ||
-      (input['grader'] !== undefined && !FILE_GRADERS.includes(input['grader'] as FileGrader)))
+      (input['grader'] !== undefined && !FILE_GRADERS.includes(input['grader'] as FileGrader)) ||
+      (input['adapter'] !== undefined && !isAdapterId(input['adapter'])))
     throw new Error('Invalid file quote request.');
   return value as FileQuoteInput;
 }
@@ -58,7 +60,7 @@ export function parseGenerationQuoteInput(value: unknown): BatchQuoteInput {
   const input = value as Record<string, unknown>;
   const pinned = Object.hasOwn(input, 'revision') || Object.hasOwn(input, 'env');
   const fields = ['model', 'prompt_count', 'samples_per_prompt', 'max_new_tokens', 'thinking',
-    ...(pinned ? ['revision', 'env', 'sampling'] : ['source'])];
+    ...(pinned ? ['revision', 'env', 'sampling', 'adapter'] : ['source'])];
   const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
   const text = (v: unknown, max: number): v is string => typeof v === 'string' && !!v.trim() && v.length <= max && !/[\x00-\x1f\x7f]/.test(v);
   if (Object.keys(input).some(k => !fields.includes(k)) || !text(input['model'], 200) ||
@@ -68,7 +70,8 @@ export function parseGenerationQuoteInput(value: unknown): BatchQuoteInput {
   if (pinned) {
     if (!/^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/.test(input['model']) || input['model'].includes('..') ||
         typeof input['revision'] !== 'string' || !/^[a-f0-9]{40}$/.test(input['revision']) ||
-        typeof input['env'] !== 'string' || !/^[\w.-]{1,64}$/.test(input['env'])) throw new Error('Invalid pinned quote request.');
+        typeof input['env'] !== 'string' || !/^[\w.-]{1,64}$/.test(input['env']) ||
+        (input['adapter'] !== undefined && !isAdapterId(input['adapter']))) throw new Error('Invalid pinned quote request.');
     const sampling = input['sampling'];
     if (sampling !== undefined) {
       if (!sampling || typeof sampling !== 'object' || Array.isArray(sampling)) throw new Error('Invalid sampling.');
@@ -116,14 +119,15 @@ export function assertGenerationQuoteMatches(quote: BatchQuote, input: BatchQuot
         quote.input_file_id !== input.input_file_id ||
         (input.max_new_tokens !== undefined && quote.max_new_tokens !== input.max_new_tokens) ||
         (input.output_format !== undefined && quote.output_format !== undefined && quote.output_format !== input.output_format) ||
-        (quote.grader ?? null) !== (input.grader ?? null) || (input.grader !== undefined) !== (quote.purpose === 'eval'))
+        (quote.grader ?? null) !== (input.grader ?? null) || (input.grader !== undefined) !== (quote.purpose === 'eval') ||
+        quote.adapter !== input.adapter)
       throw new Error('The quoted configuration changed. Request a new quote.');
     return;
   }
   if (quote.model !== input.model || quote.prompt_count !== input.prompt_count || quote.samples_per_prompt !== input.samples_per_prompt ||
       quote.max_new_tokens !== input.max_new_tokens || quote.thinking !== input.thinking ||
       ('source' in input ? !('source' in quote) || quote.source !== input.source : !('revision' in quote) ||
-        quote.revision !== input.revision || quote.env !== input.env ||
+        quote.revision !== input.revision || quote.env !== input.env || quote.adapter !== input.adapter ||
         (input.sampling && Object.entries(input.sampling).some(([key, value]) => quote.sampling[key as keyof typeof quote.sampling] !== value))))
     throw new Error('The quoted configuration changed. Request a new quote.');
 }

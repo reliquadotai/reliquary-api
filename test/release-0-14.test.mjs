@@ -46,10 +46,10 @@ test('every published example validates against the schema of each operation tha
   }
 });
 
-test('contract versions and package exports stay as released in 0.14', () => {
-  assert.equal(contracts.generation.info.version, '0.4.0');
-  assert.equal(contracts.evaluations.info.version, '0.3.0');
-  assert.equal(contracts.openai.info.version, '0.1.0');
+test('contract versions and package exports stay as released in 0.16', () => {
+  assert.equal(contracts.generation.info.version, '0.5.0');
+  assert.equal(contracts.evaluations.info.version, '0.4.0');
+  assert.equal(contracts.openai.info.version, '0.2.0');
   assert.equal(pkg.exports['./openai-batch/openapi'], './contracts/openai-batch.openapi.json');
   assert.ok(pkg.files.includes('contracts'));
 });
@@ -81,7 +81,7 @@ test('production catalogs validate against the contracts and keep architectures'
 });
 
 test('file quotes take an optional grader and keep the production quote fields', () => {
-  assert.deepEqual([...FILE_GRADERS], ['boxed_math_v1', 'exact_match_v1']);
+  assert.deepEqual([...FILE_GRADERS], ['boxed_math_v1', 'exact_match_v1', 'numeric_v1', 'choice_v1', 'json_match_v1']);
   const input = example('generation', 'fileEvaluationQuoteInput');
   assert.deepEqual(parseFileQuoteInput(input), input);
   assert.deepEqual(parseGenerationQuoteInput(input), input);
@@ -113,7 +113,8 @@ test('file quotes take an optional grader and keep the production quote fields',
 
   const quote = example('generation', 'fileEvaluationQuote');
   for (const broken of [
-    { ...quote, grader: 'judge' },
+    { ...quote, grader: '' },
+    { ...quote, grader: 7 },
     { ...quote, purpose: 'eval', grader: undefined },
     { ...quote, purpose: undefined },
     { ...quote, pricing: { mode: 'any_model' } },
@@ -166,7 +167,8 @@ test('file evaluation orders expose order.evaluation as recorded in production',
   for (const broken of [
     { ...projection.evaluation, summary: null },
     { ...projection.evaluation, status: 'pending' },
-    { ...projection.evaluation, grader: 'judge' },
+    { ...projection.evaluation, grader: '' },
+    { ...projection.evaluation, grader: null },
     { ...projection.evaluation, complete: 'yes' },
     { ...projection.evaluation, summary: { ...projection.evaluation.summary, macro: null } },
   ]) assert.throws(() => parseFileEvaluation(broken));

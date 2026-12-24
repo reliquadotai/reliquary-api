@@ -1,0 +1,749 @@
+{
+  "openapi": "3.1.1",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "Adapters API",
+    "version": "0.1.0",
+    "description": "The LoRA adapters of a workspace: the ones its LoRA RL orders delivered and the ones it uploaded. A batch or evaluation quote names a `ready` one with `adapter`. This contract covers the list, one adapter and the end of an unfinished upload; the upload routes are in the public HTTP reference. It does not guarantee that adapters are open."
+  },
+  "servers": [
+    {
+      "url": "https://api.reliqua.ai",
+      "description": "Canonical customer API origin."
+    },
+    {
+      "url": "https://app.reliqua.ai",
+      "description": "Existing application proxy. This contract describes customer workspace-key routes."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Adapters",
+      "description": "orders:write or evaluations:write workspace key; adapters are private to the workspace."
+    }
+  ],
+  "paths": {
+    "/api/v1/adapters": {
+      "get": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "listAdapters",
+        "summary": "List your adapters",
+        "security": [
+          {
+            "workspaceKey": []
+          }
+        ],
+        "x-audience": "workspace-api-key",
+        "x-accepted-api-key-scopes": [
+          "orders:write",
+          "evaluations:write"
+        ],
+        "description": "Newest first, one page at a time: pass next_cursor back as cursor until has_more is false.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the adapters of this workspace.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterList"
+                },
+                "examples": {
+                  "adapterList": {
+                    "$ref": "#/components/examples/adapterList"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_limit or invalid_cursor",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient_scope: the key has neither orders:write nor evaluations:write",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "adapters_unavailable: adapters are not open; not_found: no such adapter in this workspace; not_available: an account signed by a hotkey",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/adapters/{adapterId}": {
+      "get": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "getAdapter",
+        "summary": "Read an adapter",
+        "security": [
+          {
+            "workspaceKey": []
+          }
+        ],
+        "x-audience": "workspace-api-key",
+        "x-accepted-api-key-scopes": [
+          "orders:write",
+          "evaluations:write"
+        ],
+        "description": "While an adapter is uploading or validating, read it again once a minute at most.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AdapterId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The adapter.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Adapter"
+                },
+                "examples": {
+                  "adapter": {
+                    "$ref": "#/components/examples/adapter"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient_scope: the key has neither orders:write nor evaluations:write",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "adapters_unavailable: adapters are not open; not_found: no such adapter in this workspace; not_available: an account signed by a hotkey",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "deleteAdapter",
+        "summary": "Abandon an upload",
+        "security": [
+          {
+            "workspaceKey": []
+          }
+        ],
+        "x-audience": "workspace-api-key",
+        "x-accepted-api-key-scopes": [
+          "orders:write",
+          "evaluations:write"
+        ],
+        "description": "Deletes an adapter whose upload is not finished, with the parts already stored. Any other adapter stays in the workspace.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AdapterId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterDeleted"
+                },
+                "examples": {
+                  "adapterDeleted": {
+                    "$ref": "#/components/examples/adapterDeleted"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient_scope: the key has neither orders:write nor evaluations:write",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "adapters_unavailable: adapters are not open; not_found: no such adapter in this workspace; not_available: an account signed by a hotkey",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "invalid_state: the upload is complete, or an RL order delivered the adapter",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "workspaceKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "rlq_ followed by 48 hexadecimal characters",
+        "description": "Account workspace key with orders:write or evaluations:write. Expiry, revocation, account access and ownership remain server checks."
+      }
+    },
+    "parameters": {
+      "AdapterId": {
+        "name": "adapterId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^adp-[0-9a-f-]{36}$"
+        }
+      },
+      "PageLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 to 100 (default 20).",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "PageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque cursor: only a next_cursor value from the previous page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_.=~-]+$"
+        }
+      }
+    },
+    "schemas": {
+      "Adapter": {
+        "type": "object",
+        "description": "A LoRA adapter on one base model at one revision. Fields may be added.",
+        "properties": {
+          "object": {
+            "const": "adapter"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "The base model. A quote on the adapter names this model."
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "The commit of the base model. A quote on the adapter names this revision."
+          },
+          "source": {
+            "enum": [
+              "upload",
+              "rl_order"
+            ],
+            "description": "Values may be added."
+          },
+          "rl_order_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The RL order that delivered it; null for an upload."
+          },
+          "status": {
+            "enum": [
+              "uploading",
+              "validating",
+              "ready",
+              "refused"
+            ],
+            "description": "Only a ready adapter can be named in a quote. Values may be added."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it was refused; null otherwise."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "upload": {
+            "type": "object",
+            "description": "Present while an upload is not finished: parts 1..parts of part_size bytes.",
+            "properties": {
+              "part_size": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "parts": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "part_size",
+              "parts"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "model",
+          "revision",
+          "source",
+          "rl_order_id",
+          "status",
+          "reason",
+          "bytes",
+          "sha256",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AdapterList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Adapter"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as cursor to read the next page; null on the last page."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ]
+      },
+      "AdapterDeleted": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "adapter"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$"
+          },
+          "deleted": {
+            "const": true
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "deleted"
+        ]
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "Safe server error. Request references use X-Request-ID, not an error-body field."
+      }
+    },
+    "examples": {
+      "adapter": {
+        "summary": "An adapter that a LoRA RL order delivered",
+        "value": {
+          "object": "adapter",
+          "id": "adp-00000000-0000-4000-8000-000000000001",
+          "name": "example-adapter",
+          "model": "example/model",
+          "revision": "cccccccccccccccccccccccccccccccccccccccc",
+          "source": "rl_order",
+          "rl_order_id": "11111111-2222-4333-8444-555555555555",
+          "status": "ready",
+          "reason": null,
+          "bytes": 167772160,
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "created_at": "2026-12-19T10:00:00.000Z",
+          "updated_at": "2026-12-19T10:12:00.000Z"
+        }
+      },
+      "adapterList": {
+        "summary": "One page of adapters",
+        "value": {
+          "object": "list",
+          "data": [
+            {
+              "object": "adapter",
+              "id": "adp-00000000-0000-4000-8000-000000000002",
+              "name": null,
+              "model": "example/model",
+              "revision": "cccccccccccccccccccccccccccccccccccccccc",
+              "source": "upload",
+              "rl_order_id": null,
+              "status": "uploading",
+              "reason": null,
+              "bytes": 167772160,
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "created_at": "2026-12-20T10:00:00.000Z",
+              "updated_at": "2026-12-20T10:00:00.000Z",
+              "upload": {
+                "part_size": 8388608,
+                "parts": 20
+              }
+            },
+            {
+              "object": "adapter",
+              "id": "adp-00000000-0000-4000-8000-000000000001",
+              "name": "example-adapter",
+              "model": "example/model",
+              "revision": "cccccccccccccccccccccccccccccccccccccccc",
+              "source": "rl_order",
+              "rl_order_id": "11111111-2222-4333-8444-555555555555",
+              "status": "ready",
+              "reason": null,
+              "bytes": 167772160,
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "created_at": "2026-12-19T10:00:00.000Z",
+              "updated_at": "2026-12-19T10:12:00.000Z"
+            },
+            {
+              "object": "adapter",
+              "id": "adp-00000000-0000-4000-8000-000000000003",
+              "name": "example-adapter-2",
+              "model": "example/model",
+              "revision": "cccccccccccccccccccccccccccccccccccccccc",
+              "source": "upload",
+              "rl_order_id": null,
+              "status": "refused",
+              "reason": "rank 64 over 32",
+              "bytes": 167772160,
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "created_at": "2026-12-18T10:00:00.000Z",
+              "updated_at": "2026-12-18T10:12:00.000Z"
+            }
+          ],
+          "has_more": false,
+          "next_cursor": null
+        }
+      },
+      "adapterDeleted": {
+        "summary": "An abandoned upload",
+        "value": {
+          "object": "adapter",
+          "id": "adp-00000000-0000-4000-8000-000000000002",
+          "deleted": true
+        }
+      }
+    }
+  }
+}
