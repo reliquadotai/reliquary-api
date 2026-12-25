@@ -707,7 +707,7 @@
         ],
         "operationId": "createBatchQuote",
         "summary": "Quote a batch",
-        "description": "Prices a run without reserving anything or spending balance. The quote expires at `expires_at`; confirm it with `POST /api/v1/batches`. The body is one of three shapes: a catalogue model and source, a pinned model revision on an environment, or a model revision on an uploaded file.",
+        "description": "Prices a run without reserving anything or spending balance. The quote expires at `expires_at`; confirm it with `POST /api/v1/batches`. The body is one of four shapes: a catalogue model and source, or a pinned model revision on a catalog environment, on a customer environment version, or on an uploaded file. The last two take an adapter.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -824,10 +824,13 @@
               "adapter_not_ready",
               "adapter_refused",
               "environment_not_qualified",
+              "environment_solver_unverified",
+              "environment_use_not_available",
               "environment_use_not_qualified",
               "idempotency_key_reused",
               "offer_not_reviewed",
               "pricing_unavailable",
+              "rows_unavailable",
               "source_exhausted"
             ]
           },
@@ -7450,6 +7453,9 @@
             "$ref": "#/components/schemas/PinnedQuoteInput"
           },
           {
+            "$ref": "#/components/schemas/CustomerEnvQuoteInput"
+          },
+          {
             "$ref": "#/components/schemas/FileQuoteInput"
           }
         ]
@@ -7527,15 +7533,23 @@
           },
           "env": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            "pattern": "^(?:[A-Za-z0-9_.-]{1,64}|customer:reliquary/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64})$",
+            "description": "A catalog environment, by its name or by the id of its version, `customer:reliquary/<name>@<sha256>`."
+          },
+          "prompt_start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The first row to use, inside the rows the environment opens to orders. Omitted, the order takes the next unused rows."
           },
           "sampling": {
             "$ref": "#/components/schemas/SamplingInput"
           },
-          "adapter": {
-            "type": "string",
-            "pattern": "^adp-[0-9a-f-]{36}$",
-            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Seed of the public seeded (forced) draw. Refused with `invalid_quote` when orders on catalog environments do not follow that draw."
           }
         },
         "required": [
@@ -7581,6 +7595,115 @@
         "required": [],
         "additionalProperties": false,
         "description": "Omitted fields use the defaults shown. Generation refuses temperature zero."
+      },
+      "CustomerEnvQuoteInput": {
+        "type": "object",
+        "description": "A quote on the rows of a single-turn customer environment version. With grader, the order is an evaluation graded by that version. An agentic version is evaluated with `POST /api/v1/evaluations/quotes`.",
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 194,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "env": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^customer:(?!reliquary/)[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$",
+            "description": "The id of a customer environment version your workspace may use."
+          },
+          "prompt_start": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "The first row of the version to use."
+          },
+          "prompt_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Rows to use. Omitted, the order takes every row from prompt_start."
+          },
+          "samples_per_prompt": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 1
+          },
+          "max_new_tokens": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 131072,
+            "default": 4096
+          },
+          "sampling": {
+            "type": "object",
+            "properties": {
+              "temperature": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 2,
+                "default": 0.6
+              },
+              "top_p": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 1,
+                "default": 0.95
+              },
+              "top_k": {
+                "oneOf": [
+                  {
+                    "const": -1
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                ],
+                "default": 20
+              },
+              "min_p": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "output_format": {
+            "enum": [
+              "parquet",
+              "openai_jsonl"
+            ],
+            "default": "parquet"
+          },
+          "grader": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^customer:(?!reliquary/)[A-Za-z0-9-]{1,128}/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$",
+            "description": "The same id as `env`: the order is then an evaluation graded by that version."
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
+          }
+        },
+        "required": [
+          "model",
+          "revision",
+          "env"
+        ],
+        "additionalProperties": false
       },
       "FileQuoteInput": {
         "type": "object",
@@ -7630,7 +7753,7 @@
       },
       "FileGrader": {
         "type": "string",
-        "description": "`boxed_math_v1`, `exact_match_v1`, or the id of a custom environment that grades itself."
+        "description": "`boxed_math_v1`, `exact_match_v1`, `numeric_v1`, `choice_v1` or `json_match_v1`. More may be added: read a name you do not know as text."
       },
       "GenerationQuote": {
         "anyOf": [
@@ -7775,6 +7898,12 @@
                 "type": "string",
                 "description": "The environment id (a native id or a registered custom environment)."
               },
+              "prompt_start": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The first row the request named; absent when it named none."
+              },
               "gpu_count": {
                 "type": "integer",
                 "minimum": 1,
@@ -7782,6 +7911,12 @@
               },
               "sampling": {
                 "$ref": "#/components/schemas/QuoteSampling"
+              },
+              "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The seed the request named; absent when it named none."
               },
               "architecture": {
                 "type": "string",
@@ -8441,14 +8576,6 @@
               },
               "sampling": {
                 "$ref": "#/components/schemas/QuoteSampling"
-              },
-              "adapter": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^adp-[0-9a-f-]{36}$",
-                "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
               }
             },
             "required": [
@@ -8986,6 +9113,14 @@
               },
               "evaluation": {
                 "$ref": "#/components/schemas/CustomerEnvEvaluation"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
               }
             },
             "required": [

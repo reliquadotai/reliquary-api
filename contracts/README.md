@@ -1,12 +1,12 @@
 # Contract reference
 
-This index describes the `@reliquary/api` 0.16.0 source package. A contract file defines a wire format; it does not establish deployment, account approval, funded capacity or successful execution. See the [connection, scope and version guide](../README.md#connection-and-version-boundaries) before calling a service.
+This index describes the `@reliquary/api` 0.17.0 source package. A contract file defines a wire format; it does not establish deployment, account approval, funded capacity or successful execution. See the [connection, scope and version guide](../README.md#connection-and-version-boundaries) before calling a service.
 
 The contract documents use OpenAPI 3.1.1 and the JSON Schema 2020-12 dialect. `info.version` is the individual wire protocol version, not the npm package version. Examples are synthetic and validate against the shipped runtime parsers.
 
 | Surface | OpenAPI / package export | Protocol | Client import |
 | --- | --- | --- | --- |
-| Generation | [generation.openapi.json](generation.openapi.json), `@reliquary/api/openapi` | `0.5.0` | `createGenerationClient`, `createGenerationTransport`, `createBatchFileClient` from `@reliquary/api`; `uploadFile`, `downloadDelivery` from `@reliquary/api/node` |
+| Generation | [generation.openapi.json](generation.openapi.json), `@reliquary/api/openapi` | `0.6.0` | `createGenerationClient`, `createGenerationTransport`, `createBatchFileClient` from `@reliquary/api`; `uploadFile`, `downloadDelivery` from `@reliquary/api/node` |
 | Jobs (platform-internal) | [jobs.openapi.json](jobs.openapi.json), `@reliquary/api/jobs/openapi` | `0.2.0` | `createJobsClient`, `createJobsTransport` from `@reliquary/api/jobs` (not exported from the package root; the routes are not public) |
 | Evaluations | [evaluations.openapi.json](evaluations.openapi.json), `@reliquary/api/evaluations/openapi` | `0.4.0` | `createEvaluationClient`, `createEvaluationTransport` from `@reliquary/api/evaluations` |
 | Adapters | [adapters.openapi.json](adapters.openapi.json), `@reliquary/api/adapters/openapi` | `0.1.0` | `createAdapterClient` from `@reliquary/api` or `@reliquary/api/adapters`, over the generation or the evaluation transport |
@@ -38,6 +38,7 @@ The older platform artifact `vendor/api-client-0.2.2.tgz` exposes generation and
 | Public evaluation discovery | `GET /api/v1/evaluations/catalog` | No key | `evaluations.catalog()`. |
 | Customer evaluations | `/api/v1/evaluations` and its quote, detail, cancel and file routes | `evaluations:write`, evaluation approval and qualified source/harness gates | `quote`, `create`, `orders`, `detail`, `cancel`, `downloadPath`; file bytes through `transport.download`. |
 | Customer batch files and evaluations on a file | `/api/v1/files` and its part, complete and content routes; file quotes and orders on `/api/v1/batches` (optional `grader` and `adapter`) | `orders:write`, account/model/dispatch gates | `createBatchFileClient`, `uploadFile`, `downloadDelivery`; quotes and orders through the generation client. |
+| Batches and evaluations on an environment version | Quotes and orders with `env` on `/api/v1/batches` (optional `grader`, the same id, and `adapter`) | `orders:write`; a `single_turn` version of the account or a public one, qualified for the task | `quote`, `create`, `orders`, `detail` through the generation client; an agentic version is evaluated over HTTP. |
 | Adapters | `GET /api/v1/adapters`, `GET` and `DELETE /api/v1/adapters/{adapterId}` | `orders:write` or `evaluations:write`; adapters open on the service | `createAdapterClient`: `list`, `get`, `delete`. The upload routes are in the public HTTP reference only. |
 | OpenAI-compatible Batch | `/api/openai/v1/files`, `/api/openai/v1/batches` and their subroutes | `orders:write`; OpenAI error shape | HTTP contract only; use the official OpenAI SDK. |
 | Evaluation webhook secret | `POST /api/v1/evaluations/webhook-secret` | `evaluations:write`, owner isolation | HTTP contract only. No client method or bundled-transport route for secret rotation. |

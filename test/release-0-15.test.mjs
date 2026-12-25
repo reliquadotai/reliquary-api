@@ -25,7 +25,7 @@ const MCP_TOOLS = new Set([
   'reliquary_evaluation_catalog', 'reliquary_evaluation_quote', 'reliquary_evaluation_order',
   'reliquary_evaluations', 'reliquary_evaluation_get', 'reliquary_evaluation_download',
   'reliquary_evaluation_cancel', 'reliquary_evaluation_balance', 'reliquary_adapters', 'reliquary_adapter_get',
-  'reliquary_adapter_delete',
+  'reliquary_adapter_delete', 'reliquary_environment_quote',
 ]);
 
 // Routes a customer skill may not name.
@@ -39,13 +39,13 @@ const FORBIDDEN = [
   /\/api\/gamma-links/, /\btinker\b|tml-|TINKER_API_KEY/i,
 ];
 
-test('release 0.16.0 ships six task skills', () => {
-  assert.equal(DEVELOPER_PREVIEW.version, '0.16.0');
-  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.16.0.json');
+test('release 0.17.0 ships six task skills', () => {
+  assert.equal(DEVELOPER_PREVIEW.version, '0.17.0');
+  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.17.0.json');
   assert.deepEqual(OFFICIAL_SKILLS.map(skill => skill.id).sort(), Object.keys(SKILLS).sort());
   for (const skill of OFFICIAL_SKILLS) {
     assert.deepEqual([skill.category, skill.docs], SKILLS[skill.id], skill.id);
-    assert.equal(skill.version, '0.16.0');
+    assert.equal(skill.version, '0.17.0');
   }
 });
 
@@ -68,11 +68,11 @@ test('every skill is available and the evaluations skill covers both paths', () 
   assert.ok(routes['reliquary-track-and-pay'].includes('GET /api/v1/rl-orders/{order_id}/checkpoints/files/{artifact_id}'));
 });
 
-test('MCP tools exist, and only environments names one for the registry', () => {
+test('MCP tools exist, and the environments skill names those that list, quote and order', () => {
   for (const skill of OFFICIAL_SKILLS) for (const tool of skill.mcpTools) assert.ok(MCP_TOOLS.has(tool), `${skill.id}: ${tool}`);
   const byId = Object.fromEntries(OFFICIAL_SKILLS.map(skill => [skill.id, skill]));
   assert.deepEqual(byId['reliquary-rl'].mcpTools, []);
-  assert.deepEqual(byId['reliquary-environments'].mcpTools, ['reliquary_environments']);
+  assert.deepEqual(byId['reliquary-environments'].mcpTools, ['reliquary_environments', 'reliquary_environment_quote', 'reliquary_batch_order', 'reliquary_generation_order_get']);
 });
 
 test('guidance is short, says it works over HTTP and stops for the human', () => {
