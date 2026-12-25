@@ -21,9 +21,8 @@ const integer = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number => 
 const list = (v: unknown, max: number): unknown[] => Array.isArray(v) && v.length <= max ? v : fail();
 const nullable = <T>(v: unknown, parse: (value: unknown) => T): T | null => v == null ? null : parse(v);
 // Summary keys are environment ids (verifiers:aime25, customer:<account>/<name>@<sha256>) or, for an
-// evaluation on a file, the grader.
-const CUSTOMER_ENV = /^customer:[A-Za-z0-9-]{1,128}\/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$/;
-const envKey = (v: unknown): string => /^\w[\w.:-]{0,127}$/.test(text(v, 300)) || CUSTOMER_ENV.test(v as string) ? v as string : fail();
+// evaluation on a file, the grader, whatever its name.
+const envKey = (v: unknown): string => text(v, 300);
 
 const rates = (value: unknown, report = false): Record<string, number> => Object.fromEntries(Object.entries(record(value)).map(([key, raw]) => {
   if (!/^[1-9][0-9]*$/.test(key)) fail();

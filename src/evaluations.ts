@@ -1,6 +1,7 @@
 import { GenerationApiError, type FileRange, type GenerationJsonTransport, type GenerationRequest, MAX_FILE_CHUNK_BYTES } from './generation.js';
 import { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
 import { isCustomerEnvId, parseListPage, type ListPage } from './batch-orders.js';
+import { adapterField, isAdapterId } from './adapter-id.js';
 import { orderQueueFields, quoteCapacityFields, type QuoteCapacity } from './order-capacity.js';
 export { parseEvaluationMetrics, parseEvaluationSummary, type EvaluationMetrics, type EvaluationSummary } from './evaluation-summary.js';
 
@@ -11,6 +12,8 @@ export type EvaluationQuoteInput = {
   thinking?: boolean; sampling?: Partial<EvaluationSampling>; mode?: 'subnet' | 'direct';
   model_access?: 'public' | 'private'; harness?: string; max_turns?: number;
   max_episode_tokens?: number; episode_timeout_seconds?: number;
+  /** A `ready` LoRA adapter of the workspace, trained on this model at this revision. */
+  adapter?: string;
 };
 export type EvaluationProtocol = Record<string, unknown>;
 export type EvaluationCatalog = {
@@ -26,6 +29,8 @@ type EvaluationConfiguration = {
   protocol: EvaluationProtocol | null; protocol_json: string | null; protocol_sha256: string | null; protocol_bindings: Record<string, string> | null;
   /** Present on forced-draw subnet quotes and orders: every sample follows the public seeded draw. */
   verification?: 'draw';
+  /** The adapter evaluated on `model`; absent when the base model alone is evaluated. */
+  adapter?: string;
 };
 export type EvaluationQuote = EvaluationConfiguration & {
   object: 'evaluation_quote'; id: string; price_usd: number; est_price_usd: number; est_tokens: number; max_tokens: number;
@@ -136,10 +141,11 @@ const configuration = (v: Record<string, unknown>): EvaluationConfiguration => (
   episode_timeout_seconds: nullable(v['episode_timeout_seconds'], x => integer(x, 1, 3600)),
   protocol: nullable(v['protocol'], protocol), protocol_json: protocolJson(v['protocol_json'], v['protocol']), protocol_sha256: nullable(v['protocol_sha256'], digest), protocol_bindings: nullable(v['protocol_bindings'], bindings),
   ...(v['verification'] === undefined ? {} : { verification: choice(v['verification'], ['draw'] as const) }),
+  ...adapterField(v),
 });
 export function parseEvaluationQuoteInput(value: unknown): EvaluationQuoteInput {
   const v = record(value);
-  const fields = ['model', 'revision', 'envs', 'max_new_tokens', 'thinking', 'sampling', 'mode', 'model_access', 'harness', 'max_turns', 'max_episode_tokens', 'episode_timeout_seconds'];
+  const fields = ['model', 'revision', 'envs', 'max_new_tokens', 'thinking', 'sampling', 'mode', 'model_access', 'harness', 'max_turns', 'max_episode_tokens', 'episode_timeout_seconds', 'adapter'];
   if (Object.keys(v).some(key => !fields.includes(key))) fail();
   model({ repo: v['model'], revision: v['revision'] });
   const selected = envs(v['envs']);
@@ -161,6 +167,7 @@ export function parseEvaluationQuoteInput(value: unknown): EvaluationQuoteInput 
   if (v['max_episode_tokens'] !== undefined) integer(v['max_episode_tokens'], 1, 65536);
   if (typeof v['max_episode_tokens'] === 'number' && v['max_episode_tokens'] < Number(v['max_new_tokens'])) fail();
   if (v['episode_timeout_seconds'] !== undefined) integer(v['episode_timeout_seconds'], 1, 3600);
+  if (v['adapter'] !== undefined && !isAdapterId(v['adapter'])) fail();
   return value as EvaluationQuoteInput;
 }
 export function parseEvaluationCatalog(value: unknown): EvaluationCatalog {
@@ -219,7 +226,7 @@ export function parseEvaluationReport(value: unknown, order: EvaluationOrder): E
 }
 const equalKeys = (value: Record<string, unknown>, names: string[]) => Object.keys(value).sort().join('\0') === names.join('\0');
 export function assertEvaluationQuoteMatches(quote: EvaluationQuote, input: EvaluationQuoteInput): void {
-  if (quote.model.repo !== input.model || quote.model.revision !== input.revision || quote.mode !== (input.mode ?? 'subnet') || quote.model_access !== (input.model_access ?? 'public') || canonicalEvaluationJson(quote.envs) !== canonicalEvaluationJson(input.envs) || quote.max_new_tokens !== input.max_new_tokens || quote.thinking !== (input.thinking ?? false) || canonicalEvaluationJson(quote.sampling) !== canonicalEvaluationJson({ temperature: 0.6, top_p: 0.95, top_k: 20, seed: 0, ...input.sampling }) || (['harness', 'max_turns', 'max_episode_tokens', 'episode_timeout_seconds'] as const).some(k => input[k] !== undefined && quote[k] !== input[k])) throw new Error('The evaluation quote does not match the reviewed request.');
+  if (quote.model.repo !== input.model || quote.model.revision !== input.revision || quote.adapter !== input.adapter || quote.mode !== (input.mode ?? 'subnet') || quote.model_access !== (input.model_access ?? 'public') || canonicalEvaluationJson(quote.envs) !== canonicalEvaluationJson(input.envs) || quote.max_new_tokens !== input.max_new_tokens || quote.thinking !== (input.thinking ?? false) || canonicalEvaluationJson(quote.sampling) !== canonicalEvaluationJson({ temperature: 0.6, top_p: 0.95, top_k: 20, seed: 0, ...input.sampling }) || (['harness', 'max_turns', 'max_episode_tokens', 'episode_timeout_seconds'] as const).some(k => input[k] !== undefined && quote[k] !== input[k])) throw new Error('The evaluation quote does not match the reviewed request.');
 }
 export function evaluationFileName(value: unknown): string {
   const name = text(value, 200);

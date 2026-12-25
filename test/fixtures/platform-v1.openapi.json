@@ -45,6 +45,10 @@
       "description": "Managed LoRA RL: quote a run on an environment mix, place it, follow its progress and download the trained adapter. The quote reserves the price from the balance; the unused part is returned when the run ends."
     },
     {
+      "name": "Adapters",
+      "description": "Upload a LoRA adapter (a tar of a PEFT folder) for a base, or reuse the one a managed LoRA RL order delivered, then name it in a batch or evaluation quote. Adapters are private to the workspace."
+    },
+    {
       "name": "OpenAI-compatible batch",
       "description": "The OpenAI Batch API over Reliquary batch orders. Point an OpenAI SDK at `/api/openai/v1` with a workspace key that has `orders:write`; errors use OpenAI's error body."
     },
@@ -749,6 +753,9 @@
               }
             },
             "x-error-codes": [
+              "adapter_model_mismatch",
+              "adapter_unsupported",
+              "invalid_adapter",
               "invalid_quote",
               "invalid_idempotency_key",
               "unknown_offer",
@@ -789,7 +796,7 @@
             ]
           },
           "404": {
-            "description": "The input file does not exist.",
+            "description": "The input file, the environment or the adapter does not exist.",
             "content": {
               "application/json": {
                 "schema": {
@@ -798,6 +805,8 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_found",
+              "adapters_unavailable",
               "file_not_found",
               "environment_not_found"
             ]
@@ -812,6 +821,8 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_ready",
+              "adapter_refused",
               "environment_not_qualified",
               "environment_use_not_qualified",
               "idempotency_key_reused",
@@ -830,6 +841,7 @@
               }
             },
             "x-error-codes": [
+              "adapter_greedy_unsupported",
               "architecture_unsupported",
               "context_too_long",
               "exceeds_generation_deadline",
@@ -868,6 +880,8 @@
             "x-error-codes": [
               "architecture_list_unavailable",
               "batch_unavailable",
+              "model_lookup_unavailable",
+              "model_stack_unavailable",
               "subnet_unavailable"
             ]
           }
@@ -980,7 +994,7 @@
             ]
           },
           "404": {
-            "description": "The quote does not exist.",
+            "description": "The quote does not exist, or adapters are closed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -989,6 +1003,7 @@
               }
             },
             "x-error-codes": [
+              "adapters_unavailable",
               "not_found"
             ]
           },
@@ -1002,6 +1017,7 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_ready",
               "environment_not_qualified",
               "idempotency_key_reused",
               "order_limit",
@@ -2043,8 +2059,10 @@
               }
             },
             "x-error-codes": [
+              "adapter_model_mismatch",
               "direct_mode_disabled",
               "greedy_unavailable",
+              "invalid_adapter",
               "invalid_idempotency_key",
               "invalid_quote",
               "one_set_per_subnet_evaluation",
@@ -2081,7 +2099,7 @@
             ]
           },
           "403": {
-            "description": "The key lacks the `evaluations:write` scope, or the account lacks the evaluation permission.",
+            "description": "The key lacks the `evaluations:write` scope, the account lacks the evaluation permission, or the model is not open to it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2091,11 +2109,12 @@
             },
             "x-error-codes": [
               "insufficient_scope",
+              "model_not_open",
               "permission_required"
             ]
           },
           "404": {
-            "description": "An environment of the request does not exist.",
+            "description": "An environment or the adapter of the request does not exist.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2104,6 +2123,8 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_found",
+              "adapters_unavailable",
               "environment_not_found"
             ]
           },
@@ -2117,6 +2138,8 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_ready",
+              "adapter_refused",
               "customer_env_orders_unavailable",
               "environment_use_not_qualified",
               "episode_verification_unsupported",
@@ -2134,9 +2157,12 @@
               }
             },
             "x-error-codes": [
+              "adapter_greedy_unsupported",
+              "adapter_unsupported",
               "architecture_unsupported",
               "chain_protocol",
               "chain_sampling_greedy",
+              "chain_subnet_only",
               "context_too_long",
               "episode_fields_single_turn",
               "episode_model_unsupported",
@@ -2173,7 +2199,7 @@
             ]
           },
           "503": {
-            "description": "No sandbox capacity for the agentic environment.",
+            "description": "No sandbox capacity for the agentic environment, the model or a dependency cannot be read, or the model family cannot be served right now.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2182,7 +2208,11 @@
               }
             },
             "x-error-codes": [
-              "sandbox_capacity_unavailable"
+              "architecture_list_unavailable",
+              "model_lookup_unavailable",
+              "model_stack_unavailable",
+              "sandbox_capacity_unavailable",
+              "subnet_unavailable"
             ]
           }
         }
@@ -2307,7 +2337,7 @@
             ]
           },
           "404": {
-            "description": "The quote does not exist on this account.",
+            "description": "The quote does not exist on this account, or adapters are closed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2316,6 +2346,7 @@
               }
             },
             "x-error-codes": [
+              "adapters_unavailable",
               "not_found"
             ]
           },
@@ -2329,6 +2360,7 @@
               }
             },
             "x-error-codes": [
+              "adapter_not_ready",
               "evaluations_unavailable",
               "idempotency_key_reused",
               "order_limit",
@@ -3587,13 +3619,13 @@
         ],
         "operationId": "listRlOffers",
         "summary": "List GPU offers for RL",
-        "description": "The GPU packages that can train a profile right now, cheapest first. The listing is live and only a quote binds a price. A managed quote needs one of these ids as `offer_id`.",
+        "description": "The GPU packages that can train a model right now, cheapest first. The listing is live and only a quote binds a price. A managed quote needs one of these ids as `offer_id`.",
         "parameters": [
           {
             "name": "model",
             "in": "query",
             "required": true,
-            "description": "A training profile id from `GET /api/v1/rl-orders/catalog`.",
+            "description": "The `id` of a model of `GET /api/v1/models` whose `tasks.rl_lora` is `open`. An account approved for full training may also send a training profile id from `GET /api/v1/rl-orders/catalog`.",
             "schema": {
               "type": "string",
               "pattern": "^[\\w.:-]{1,128}$"
@@ -3662,7 +3694,7 @@
             ]
           },
           "403": {
-            "description": "The key lacks `orders:write`, the account is not approved for RL, or the profile’s model is not open to this account.",
+            "description": "The key lacks `orders:write`, the account is not approved for RL, or the model is not open to this account.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3690,7 +3722,7 @@
             ]
           },
           "422": {
-            "description": "The profile is not offered for RL.",
+            "description": "This model or training profile is not offered for RL.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3829,11 +3861,15 @@
               "environment_mix_conflict",
               "environment_grader_unavailable",
               "environment_not_trainable",
+              "environment_not_in_registry",
+              "environment_sandbox_unavailable",
+              "model_no_turn_renderer",
+              "model_not_served_by_lora",
               "lora_rank_out_of_bounds"
             ]
           },
           "503": {
-            "description": "No loop runner is reporting. Nothing is quoted or charged: retry shortly.",
+            "description": "No loop runner is reporting, or your environments cannot be read. Nothing is quoted or charged: retry shortly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3842,7 +3878,10 @@
               }
             },
             "x-error-codes": [
-              "loop_runner_unavailable"
+              "loop_runner_unavailable",
+              "customer_env_tasks_unavailable",
+              "registry_unavailable",
+              "model_stack_unavailable"
             ]
           }
         }
@@ -4280,6 +4319,117 @@
         }
       }
     },
+    "/api/v1/rl-orders/{order_id}/publication": {
+      "post": {
+        "tags": [
+          "RL training"
+        ],
+        "operationId": "publishRlOrder",
+        "summary": "Share a training in Specialists",
+        "description": "Sets who can read the public page of a started training. The page shows numeric measurements, numeric training parameters and anonymous environment labels; the account, files, prompts, model downloads and billing stay private. A training launched while automatic publication is on is already public and cannot be made private. Ask your human before making a training public.",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "description": "The order id, as returned by `POST /api/v1/rl-orders`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RlOrderPublicationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The publication as saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RlOrderPublication"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is malformed, or an online training was asked to leave Specialists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "invalid_publication",
+              "online_training_public"
+            ]
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key lacks the `orders:write` scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "No such order on this account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "The training has not started, or the settings changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "training_required",
+              "revision_conflict"
+            ]
+          }
+        }
+      }
+    },
     "/api/v1/rl-orders/{order_id}/outputs": {
       "get": {
         "tags": [
@@ -4706,6 +4856,638 @@
         }
       }
     },
+    "/api/v1/adapters": {
+      "post": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "createAdapter",
+        "summary": "Start an adapter upload",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a retry of the same request return the first result. 16 to 80 characters of letters, digits, `_` and `-`.",
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[\\w-]{16,80}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdapterInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The adapter, `uploading`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Adapter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is malformed or the model takes no adapters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "invalid_adapter",
+              "adapter_model_unsupported",
+              "invalid_idempotency_key"
+            ]
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "Wrong scope, or the account may not order batches or evaluations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope",
+              "permission_required"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          },
+          "409": {
+            "description": "The Idempotency-Key was used for another request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "idempotency_key_reused"
+            ]
+          },
+          "429": {
+            "description": "Five adapters are still uploading.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "upload_limit"
+            ]
+          },
+          "503": {
+            "description": "The model registry cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "models_unavailable"
+            ]
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "listAdapters",
+        "summary": "List your adapters",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `next_cursor` of the previous page, with the same filters.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,1024}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad paging.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "invalid_limit",
+              "invalid_cursor"
+            ]
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key has neither `orders:write` nor `evaluations:write`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/adapters/{adapter_id}": {
+      "get": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "getAdapter",
+        "summary": "Read an adapter",
+        "description": "A validating adapter is read again from the subnet at most every 15 s.",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "description": "The adapter id, as returned by `POST /api/v1/adapters`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The adapter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Adapter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key has neither `orders:write` nor `evaluations:write`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "deleteAdapter",
+        "summary": "Abandon an upload",
+        "description": "Deletes an adapter that is still `uploading`, with the parts already stored. Once completed, an adapter stays in the workspace.",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "description": "The adapter id, as returned by `POST /api/v1/adapters`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterDeleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key has neither `orders:write` nor `evaluations:write`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          },
+          "409": {
+            "description": "The upload is complete, or the adapter comes from an RL order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "invalid_state"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/parts/{part}": {
+      "put": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "putAdapterPart",
+        "summary": "Upload one part",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "description": "The adapter id, as returned by `POST /api/v1/adapters`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-Part-Sha256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored (idempotent).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdapterPart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong part number, size or checksum.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "invalid_part"
+            ]
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key has neither `orders:write` nor `evaluations:write`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          },
+          "409": {
+            "description": "The upload is complete, or the part differs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "upload_complete",
+              "part_conflict"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/adapters/{adapter_id}/complete": {
+      "post": {
+        "tags": [
+          "Adapters"
+        ],
+        "operationId": "completeAdapter",
+        "summary": "Complete and register an upload",
+        "description": "Registers the tar with the subnet: `validating` until an audit card load-tests it (`ready` or `refused` with a reason). Call it again after a 503.",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "description": "The adapter id, as returned by `POST /api/v1/adapters`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The adapter, `validating`, `ready` or `refused`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Adapter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required"
+            ]
+          },
+          "403": {
+            "description": "The key has neither `orders:write` nor `evaluations:write`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "insufficient_scope"
+            ]
+          },
+          "404": {
+            "description": "Adapters are not open, the adapter is not yours, or no such route.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapters_unavailable",
+              "not_found",
+              "not_available"
+            ]
+          },
+          "409": {
+            "description": "Parts are missing or the stored size differs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "incomplete_upload",
+              "integrity_error"
+            ]
+          },
+          "503": {
+            "description": "The subnet could not register it now; retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "x-error-codes": [
+              "adapter_registration_unavailable"
+            ]
+          }
+        }
+      }
+    },
     "/api/openai/v1/files": {
       "post": {
         "tags": [
@@ -5064,9 +5846,12 @@
               "invalid_completion_window",
               "invalid_metadata",
               "invalid_idempotency_key",
+              "invalid_model",
               "invalid_revision",
               "endpoint_mismatch",
               "grader_unknown",
+              "greedy_unavailable",
+              "lane_unavailable",
               "lane_unsupported",
               "model_not_available",
               "duplicate_custom_id"
@@ -5107,7 +5892,7 @@
             ]
           },
           "403": {
-            "description": "The key lacks the `orders:write` scope, the account is not approved for batch ordering, or the paid lane needs a funded workspace.",
+            "description": "The key lacks the `orders:write` scope, the account is not approved for batch ordering, the model is not on sale at this commit, or the paid lane needs a funded workspace.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5118,6 +5903,7 @@
             "x-error-codes": [
               "insufficient_scope",
               "orders_unavailable",
+              "model_not_open",
               "lane_unavailable"
             ]
           },
@@ -5135,7 +5921,7 @@
             ]
           },
           "409": {
-            "description": "The input file is not ready, or the Idempotency-Key names another request.",
+            "description": "The input file is not ready, the batch cannot be priced or placed now, or the Idempotency-Key names another request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5145,7 +5931,9 @@
             },
             "x-error-codes": [
               "file_not_ready",
-              "idempotency_conflict"
+              "idempotency_conflict",
+              "order_refused",
+              "pricing_unavailable"
             ]
           },
           "413": {
@@ -5161,8 +5949,8 @@
               "file_too_large"
             ]
           },
-          "429": {
-            "description": "The paid lane is at its limit.",
+          "422": {
+            "description": "The model cannot be run, the run is too long, or the lines of the file are wrong or disagree on sampling.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5171,11 +5959,35 @@
               }
             },
             "x-error-codes": [
+              "architecture_unsupported",
+              "context_too_long",
+              "exceeds_generation_deadline",
+              "invalid_batch_file",
+              "invalid_max_tokens",
+              "mixed_sampling",
+              "model_not_found",
+              "model_private",
+              "model_too_large",
+              "model_unsupported"
+            ]
+          },
+          "429": {
+            "description": "Too many batches are open or quoted today, or the paid lane is at its limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "order_limit",
+              "rate_limited",
               "lane_saturated"
             ]
           },
           "503": {
-            "description": "The input file cannot be read right now. Retry.",
+            "description": "The input file or the model cannot be read, or the model family cannot be served right now. Retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5184,7 +5996,11 @@
               }
             },
             "x-error-codes": [
-              "batch_unavailable"
+              "architecture_list_unavailable",
+              "batch_unavailable",
+              "model_lookup_unavailable",
+              "model_stack_unavailable",
+              "subnet_unavailable"
             ]
           }
         }
@@ -6148,14 +6964,16 @@
             "enum": [
               "pilot",
               "disabled"
-            ]
+            ],
+            "description": "Whether batches can be ordered."
           },
           "any_model_ordering": {
             "type": "string",
             "enum": [
               "pilot",
               "disabled"
-            ]
+            ],
+            "description": "Whether a base named by its repository and commit can be ordered, on your file or on an environment."
           },
           "architectures": {
             "type": [
@@ -6713,6 +7531,11 @@
           },
           "sampling": {
             "$ref": "#/components/schemas/SamplingInput"
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -6791,6 +7614,11 @@
           "grader": {
             "$ref": "#/components/schemas/FileGrader",
             "description": "Grade every completion against its line's top-level reference (a non-empty string of at most 4,096 characters): the order becomes an evaluation. Without a grader, lines that carry a reference are refused."
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -6981,6 +7809,14 @@
               },
               "capacity": {
                 "$ref": "#/components/schemas/QuoteCapacity"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
               }
             },
             "required": [
@@ -7195,6 +8031,14 @@
           },
           "capacity": {
             "$ref": "#/components/schemas/QuoteCapacity"
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -7597,6 +8441,14 @@
               },
               "sampling": {
                 "$ref": "#/components/schemas/QuoteSampling"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
               }
             },
             "required": [
@@ -7678,6 +8530,14 @@
               },
               "evaluation": {
                 "$ref": "#/components/schemas/FileEvaluation"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
               }
             },
             "required": [
@@ -8680,6 +9540,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 3600
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -8917,6 +9782,14 @@
           },
           "capacity": {
             "$ref": "#/components/schemas/EvalQuoteCapacity"
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -9579,6 +10452,14 @@
             "format": "date-time",
             "maxLength": 40,
             "description": "Estimated start, or null when the server cannot estimate it."
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same base, from `GET /api/v1/adapters`."
           }
         },
         "required": [
@@ -10541,7 +11422,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "An environment id from `GET /api/v1/rl-orders/catalog`, or a qualified custom environment version id. A managed run takes single-turn environments only."
+            "description": "An environment id from `GET /api/v1/rl-orders/catalog`, or a qualified custom environment version id. An agentic environment also sends `max_turns` and `max_new_tokens`."
           },
           "share_bps": {
             "type": "integer",
@@ -10553,7 +11434,13 @@
             "type": "integer",
             "minimum": 16,
             "maximum": 131072,
-            "description": "Required for a custom environment: its completion length. Not accepted for a catalog environment."
+            "description": "Required for a custom environment and for an agentic one: the completion length, per turn on an agentic environment. Not accepted for a single-turn catalog environment."
+          },
+          "max_turns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 512,
+            "description": "Required for an agentic environment: the most model turns of one episode. Not accepted for a single-turn environment."
           },
           "thinking": {
             "type": "boolean",
@@ -11009,6 +11896,10 @@
           "progress": {
             "$ref": "#/components/schemas/RlProgress"
           },
+          "progress_reported": {
+            "type": "boolean",
+            "description": "True once the loop reports counters. Earlier placeholder counters are not measured."
+          },
           "price_usd": {
             "type": "number",
             "description": "The reserved price."
@@ -11098,7 +11989,7 @@
               "string",
               "null"
             ],
-            "description": "Why the order ended or is delayed. `training_done`: the loop finished. `training_interrupted`: the loop gave up (the order is `failed`). `final_save_failed`: the loop stopped without a final save and the newest periodic save is `latest`. `loop_runner_unavailable`: the start waits for a loop runner and clears by itself."
+            "description": "Why the order ended or is delayed. `training_done`: the loop finished. `training_interrupted`: the loop gave up (the order is `failed`). `final_save_failed`: the loop stopped without a final save and the newest periodic save is `latest`. `loop_runner_unavailable` or `registry_unavailable`: the start waits for a loop runner or the environment registry and clears by itself."
           },
           "needs_attention": {
             "type": "boolean",
@@ -11152,7 +12043,7 @@
           },
           "environments": {
             "type": "array",
-            "description": "Environments that can be trained on. Use `id` as `name` in a quote.",
+            "description": "Environments a managed run trains on. Use `id` as `name` in a quote. When the account can place full fine-tune orders only, they are those of its `profiles`.",
             "items": {
               "type": "object",
               "required": [
@@ -11175,7 +12066,7 @@
           },
           "profiles": {
             "type": "array",
-            "description": "Training profiles of full fine-tune orders. Managed LoRA quotes name a model instead.",
+            "description": "Training profiles of full fine-tune orders, each with its own environments. Managed LoRA quotes name a model instead.",
             "items": {
               "type": "object"
             }
@@ -11282,7 +12173,7 @@
             "description": "Pass as `cursor` to read the next page; null on the last page."
           }
         },
-        "description": "The list envelope plus the profile the offers were read for."
+        "description": "The list envelope plus the model the offers were read for (`model`, or `model_profile` for a training profile id) and its `size`."
       },
       "RlOutputSource": {
         "type": "object",
@@ -11332,6 +12223,88 @@
               "integer",
               "null"
             ]
+          }
+        }
+      },
+      "RlOrderPublicationInput": {
+        "type": "object",
+        "required": [
+          "visibility"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "visibility": {
+            "enum": [
+              "private",
+              "unlisted",
+              "public"
+            ],
+            "description": "`public` lists the training in Specialists. `unlisted` is readable by anyone who has the link. `private` takes the page down."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The public title."
+          },
+          "domain": {
+            "enum": [
+              "Code",
+              "Math",
+              "Agents",
+              "Reasoning",
+              "Science",
+              "Language",
+              "Operations",
+              "General"
+            ],
+            "description": "The category in Specialists. It defaults to the one of the environment mix."
+          }
+        }
+      },
+      "RlOrderPublication": {
+        "type": "object",
+        "required": [
+          "object",
+          "order_id",
+          "visibility",
+          "specialist_id",
+          "path",
+          "title",
+          "domain"
+        ],
+        "properties": {
+          "object": {
+            "const": "rl_order_publication"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "unlisted",
+              "public"
+            ]
+          },
+          "specialist_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The public id, null while the training is private."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The public page on the app, `/specialists/{specialist_id}`."
+          },
+          "title": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
           }
         }
       },
@@ -11431,6 +12404,13 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "When the step was observed."
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "description": "Numeric training settings captured at this step. Missing values are unknown.",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
                         },
                         "values": {
                           "type": "object",
@@ -11660,6 +12640,204 @@
               }
             }
           }
+        ]
+      },
+      "AdapterInput": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "A base that takes adapters (e.g. Qwen/Qwen4-35B-A3B)."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483648
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the whole tar."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[\\w.() -]{1,200}$"
+          }
+        },
+        "required": [
+          "model",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "Adapter": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "adapter"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "source": {
+            "enum": [
+              "upload",
+              "rl_order"
+            ]
+          },
+          "rl_order_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The RL order it came from."
+          },
+          "status": {
+            "enum": [
+              "uploading",
+              "validating",
+              "ready",
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it was refused; null otherwise."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "upload": {
+            "type": "object",
+            "description": "While an upload is uploading: send parts 1..parts of part_size bytes.",
+            "properties": {
+              "part_size": {
+                "type": "integer"
+              },
+              "parts": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "part_size",
+              "parts"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "model",
+          "revision",
+          "source",
+          "rl_order_id",
+          "status",
+          "reason",
+          "bytes",
+          "sha256",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AdapterList": {
+        "type": "object",
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "properties": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Adapter"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` to read the next page; null on the last page."
+          }
+        }
+      },
+      "AdapterDeleted": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "const": "adapter"
+          },
+          "id": {
+            "type": "string"
+          },
+          "deleted": {
+            "const": true
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "deleted"
+        ]
+      },
+      "AdapterPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "etag"
         ]
       },
       "OpenAiError": {

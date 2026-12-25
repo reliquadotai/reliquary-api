@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Evaluation orders API",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Owned pinned-model evaluation lifecycle. Execution, qualified source support, billing and publication remain independent gates."
   },
   "servers": [
@@ -311,7 +311,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or unsupported parameters",
+            "description": "Invalid request or unsupported parameters; invalid_adapter; adapter_model_mismatch: the adapter runs on another model or revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -341,7 +341,7 @@
             }
           },
           "404": {
-            "description": "Owned resource not found",
+            "description": "Owned resource not found; adapter_not_found; adapters_unavailable: adapters are not open",
             "content": {
               "application/json": {
                 "schema": {
@@ -351,7 +351,7 @@
             }
           },
           "409": {
-            "description": "Unavailable mode, conflicting idempotency or state",
+            "description": "Unavailable mode, conflicting idempotency or state; adapter_not_ready: still uploading or validating; adapter_refused",
             "content": {
               "application/json": {
                 "schema": {
@@ -361,7 +361,7 @@
             }
           },
           "422": {
-            "description": "Model, harness, protocol or source budget unqualified",
+            "description": "Model, harness, protocol or source budget unqualified; adapter_unsupported: an adapter is evaluated in subnet mode only; adapter_greedy_unsupported: an adapter needs a temperature above 0 and a top_k other than 1",
             "content": {
               "application/json": {
                 "schema": {
@@ -1007,7 +1007,7 @@
             }
           },
           "404": {
-            "description": "Owned resource not found",
+            "description": "Owned resource not found; adapters_unavailable: adapters are not open",
             "content": {
               "application/json": {
                 "schema": {
@@ -1017,7 +1017,7 @@
             }
           },
           "409": {
-            "description": "Unavailable mode, conflicting idempotency or state",
+            "description": "Unavailable mode, conflicting idempotency or state; adapter_not_ready",
             "content": {
               "application/json": {
                 "schema": {
@@ -1996,6 +1996,11 @@
             "type": "string",
             "pattern": "^[a-f0-9]{40}$"
           },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same model and revision, from GET /api/v1/adapters. Absent: the base model alone. Subnet mode only."
+          },
           "envs": {
             "type": "array",
             "items": {
@@ -2139,6 +2144,14 @@
           },
           "model": {
             "$ref": "#/components/schemas/Model"
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "The adapter evaluated on the model. Absent or null: the base model alone."
           },
           "model_access": {
             "enum": [
@@ -2865,6 +2878,14 @@
           "model": {
             "$ref": "#/components/schemas/Model"
           },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "The adapter evaluated on the model. Absent or null: the base model alone."
+          },
           "model_access": {
             "enum": [
               "public",
@@ -3230,6 +3251,14 @@
           },
           "model": {
             "$ref": "#/components/schemas/Model"
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "The adapter evaluated on the model. Absent or null: the base model alone."
           },
           "model_access": {
             "enum": [

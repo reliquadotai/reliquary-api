@@ -24,7 +24,8 @@ const MCP_TOOLS = new Set([
   'reliquary_batch_files', 'reliquary_batch_download', 'reliquary_batch_input_files', 'reliquary_batch_file_get',
   'reliquary_evaluation_catalog', 'reliquary_evaluation_quote', 'reliquary_evaluation_order',
   'reliquary_evaluations', 'reliquary_evaluation_get', 'reliquary_evaluation_download',
-  'reliquary_evaluation_cancel', 'reliquary_evaluation_balance',
+  'reliquary_evaluation_cancel', 'reliquary_evaluation_balance', 'reliquary_adapters', 'reliquary_adapter_get',
+  'reliquary_adapter_delete',
 ]);
 
 // Routes a customer skill may not name.
@@ -38,13 +39,13 @@ const FORBIDDEN = [
   /\/api\/gamma-links/, /\btinker\b|tml-|TINKER_API_KEY/i,
 ];
 
-test('release 0.15.0 ships six task skills', () => {
-  assert.equal(DEVELOPER_PREVIEW.version, '0.15.0');
-  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.15.0.json');
+test('release 0.16.0 ships six task skills', () => {
+  assert.equal(DEVELOPER_PREVIEW.version, '0.16.0');
+  assert.equal(DEVELOPER_PREVIEW.releaseManifest, '/releases/0.16.0.json');
   assert.deepEqual(OFFICIAL_SKILLS.map(skill => skill.id).sort(), Object.keys(SKILLS).sort());
   for (const skill of OFFICIAL_SKILLS) {
     assert.deepEqual([skill.category, skill.docs], SKILLS[skill.id], skill.id);
-    assert.equal(skill.version, '0.15.0');
+    assert.equal(skill.version, '0.16.0');
   }
 });
 

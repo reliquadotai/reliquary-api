@@ -49,10 +49,13 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
     const mutating = method !== 'GET';
     const part = !evaluation && /^\/api\/v1\/files\/file-[\w-]{1,80}\/parts\/[1-9][0-9]{0,4}$/.test(url.pathname);
     const files = !evaluation && (/^\/api\/v1\/files(?:\/file-[\w-]{1,80}(?:\/complete|\/content)?)?$/.test(url.pathname) || part);
-    const allowed = evaluation
+    // Either key reads the workspace's adapters and abandons an upload.
+    const adapter = /^\/api\/v1\/adapters\/adp-[0-9a-f-]{36}$/.test(url.pathname);
+    const adapters = adapter || url.pathname === '/api/v1/adapters';
+    const allowed = adapters || (evaluation
       ? url.pathname !== '/api/v1/evaluations/webhook-secret' && /^\/api\/v1\/evaluations(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/files\/[^/]{1,200})?)?$/.test(url.pathname)
-      : files || /^\/api\/v1\/batches(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/deliveries\/[\w-]{1,80}\/files\/[^/]{1,200})?)?$/.test(url.pathname);
-    const batchList = !evaluation && method === 'GET' && url.pathname === '/api/v1/batches' && url.search !== '' &&
+      : files || /^\/api\/v1\/batches(?:\/quotes|\/[\w-]{1,64}(?:\/cancel|\/deliveries\/[\w-]{1,80}\/files\/[^/]{1,200})?)?$/.test(url.pathname));
+    const pagedList = method === 'GET' && (url.pathname === '/api/v1/adapters' || (!evaluation && url.pathname === '/api/v1/batches')) && url.search !== '' &&
       [...url.searchParams.keys()].every(k => ['limit', 'cursor'].includes(k)) &&
       [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
       [...url.searchParams].every(([k, v]) => k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : /^[\w.=~-]{1,512}$/.test(v));
@@ -65,8 +68,10 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
       [...url.searchParams.keys()].every(k => ['quote_id', 'client_ref', 'limit', 'cursor'].includes(k)) &&
       [...url.searchParams.keys()].every(k => url.searchParams.getAll(k).length === 1) &&
       [...url.searchParams].every(([k, v]) => k === 'quote_id' ? /^[\w-]{1,64}$/.test(v) : k === 'limit' ? /^(?:[1-9][0-9]?|100)$/.test(v) : k === 'cursor' ? /^[\w.=~-]{1,512}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9._:/+=@-]{0,127}$/.test(v));
-    if (!path.startsWith('/api/v1/') || path !== url.pathname + url.search || url.origin !== origin.origin || url.hash || (url.search && !filteredList && !fileList && !batchList) ||
-        (!allowed && !publicRead) || !(['GET', 'POST'].includes(method) || (method === 'PUT' && part)) || (part && method !== 'PUT'))
+    if (!path.startsWith('/api/v1/') || path !== url.pathname + url.search || url.origin !== origin.origin || url.hash || (url.search && !filteredList && !fileList && !pagedList) ||
+        (!allowed && !publicRead) ||
+        !(adapters ? method === 'GET' || (method === 'DELETE' && adapter) : ['GET', 'POST'].includes(method) || (method === 'PUT' && part)) ||
+        (part && method !== 'PUT'))
       throw new GenerationApiError('invalid_route');
     if (!publicRead && !key) throw new GenerationApiError('credential_required');
     const headers = new Headers(init.headers);
@@ -127,7 +132,7 @@ function createOrderTransport(options: GenerationTransportOptions, evaluation: b
       return value;
     } catch {
       const diagnostics = responseDiagnostics(response.headers);
-      throw new GenerationApiError(init.method === 'POST' ? 'outcome_unknown' : 'invalid_response', response.status, new Headers(init.headers).get('Idempotency-Key') ?? undefined, undefined, diagnostics.requestId, diagnostics.retryAfterSeconds);
+      throw new GenerationApiError((init.method ?? 'GET') === 'GET' ? 'invalid_response' : 'outcome_unknown', response.status, new Headers(init.headers).get('Idempotency-Key') ?? undefined, undefined, diagnostics.requestId, diagnostics.retryAfterSeconds);
     }
   };
   return {

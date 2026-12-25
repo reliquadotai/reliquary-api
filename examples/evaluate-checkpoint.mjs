@@ -24,6 +24,8 @@ export function parseCheckpointConfig(value) {
   requireValue(Array.isArray(value.requests) && value.requests.length >= 1 && value.requests.length <= 24, 'Choose 1..24 fixed-set evaluation requests.');
   const requests = value.requests.map(input => {
     const parsed = parseEvaluationQuoteInput(input);
+    // The export names a checkpoint by model@revision: an adapter's score would pass for its base's.
+    requireValue(parsed.adapter === undefined, 'A checkpoint evaluation scores a whole model: evaluate an adapter with the evaluations client.');
     requireValue(parsed.mode === 'direct', 'Frozen checkpoint evaluations currently require explicitly qualified direct mode.');
     requireValue(parsed.envs.length === 1 && typeof parsed.sampling?.seed === 'number', 'Each request needs one explicit set_id and sampling.seed.');
     requireValue(typeof parsed.harness === 'string' && Number.isSafeInteger(parsed.max_turns) && Number.isSafeInteger(parsed.max_episode_tokens) && Number.isSafeInteger(parsed.episode_timeout_seconds), 'Pin harness, max_turns, max_episode_tokens and episode_timeout_seconds explicitly.');

@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "OpenAI-compatible Batch API",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "OpenAI's Files and Batches routes over file orders, for the official OpenAI SDKs (base_url https://app.reliqua.ai/api/openai/v1) or plain HTTP. A batch is a dataset order on its input file, quoted and placed in one call, on a public Hugging Face model pinned at an exact commit; every sample follows the public seeded draw and is audited before delivery. Errors use OpenAI's shape. The native routes (generation contract: /api/v1/files and /api/v1/batches) serve the same orders and add quotes before ordering, uploads over 32 MiB, Parquet deliveries and evaluation scores. Contracts do not guarantee live ordering or capacity."
   },
   "servers": [
@@ -1298,7 +1298,10 @@
           "reliquary_grader": {
             "enum": [
               "boxed_math_v1",
-              "exact_match_v1"
+              "exact_match_v1",
+              "numeric_v1",
+              "choice_v1",
+              "json_match_v1"
             ],
             "description": "Makes the batch an evaluation: every line carries a top-level reference and each completion is graded against it. Scores are on the native batch (GET /api/v1/batches/{order id}, its evaluation field)."
           }

@@ -3,6 +3,7 @@ import { readFile, mkdir, lstat, open, realpath } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { createPublicClient, OFFICIAL_SKILLS, DEVELOPER_PREVIEW } from '../dist/index.js';
 import { envsCommand, renderEnvs, UsageError } from './envs-cli.mjs';
+import { adaptersCommand, renderAdapters } from './adapters-cli.mjs';
 
 const help = `Reliquary developer preview ${DEVELOPER_PREVIEW.version}
 Usage: reliqua <command> [options]
@@ -22,6 +23,9 @@ Usage: reliqua <command> [options]
   envs status --env ID [--wait] [--interval S] [--max-wait S]  Follow a version's qualification
   envs publish --env ID --confirm-public [--unlisted]  Make a qualified version public (final)
   envs listing --env ID --listed|--unlisted  Put a public version in or out of the catalog
+  adapters list [--limit 1..100] [--cursor CURSOR]  Your LoRA adapters, trained or uploaded
+  adapters show --adapter ID                One adapter: status, base model, why it was refused
+  adapters delete --adapter ID --confirm-delete  Abandon an upload that is not finished
   skills list [--skill ID] [--search TEXT] [--category ID] [--interface cli|mcp|http] [--access LEVEL] [--state STATE]
   skills show --skill ID                    Read packaged instructions
   skills install --directory DIRECTORY [--skill ID]  Install selected or all skills
@@ -29,6 +33,7 @@ Usage: reliqua <command> [options]
 Options: --json, --origin HTTPS_ORIGIN, --timeout 1..60000 (milliseconds)
 Custom environments use RELIQUARY_ORDERS_KEY (or GENERATION_API_KEY), a workspace key with orders:write;
 without it, envs list shows the catalog and public versions only.
+Adapters use the same key, or RELIQUARY_EVALUATIONS_KEY (or EVALUATIONS_API_KEY) with evaluations:write.
 Public reads send no credentials. RELIQUARY_API_URL selects an API origin.
 No hardware is booked.
 --version prints the installed release. --help displays this guide.
@@ -43,12 +48,13 @@ const allowed = {
   'envs list': ['kind', 'use', 'mine', 'public'], 'envs show': ['env'], 'envs submit': ['file', 'name'],
   'envs status': ['env', 'wait', 'interval', 'max-wait'], 'envs publish': ['env', 'confirm-public', 'unlisted'],
   'envs listing': ['env', 'listed', 'unlisted'],
+  'adapters list': ['limit', 'cursor'], 'adapters show': ['adapter'], 'adapters delete': ['adapter', 'confirm-delete'],
 };
 const clean = value => String(value ?? 'unknown').replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 300);
 try {
   if (!args.length || args[0] === '--help' || args[0] === 'help') { process.stdout.write(help); process.exit(0); }
   if (args[0] === '--version') { process.stdout.write(DEVELOPER_PREVIEW.version + '\n'); process.exit(0); }
-  const command = ['compute', 'skills', 'generation', 'evaluations', 'monitoring', 'runs', 'envs'].includes(args[0]) ? `${args.shift()} ${args.shift()}` : args.shift();
+  const command = ['compute', 'skills', 'generation', 'evaluations', 'monitoring', 'runs', 'envs', 'adapters'].includes(args[0]) ? `${args.shift()} ${args.shift()}` : args.shift();
   if (!Object.hasOwn(allowed, command)) fail('Unknown command. Run reliqua --help.');
   const options = new Map();
   while (args.length) {
@@ -56,7 +62,7 @@ try {
     if (!flag.startsWith('--')) fail('Options must use --name value.');
     const name = flag.slice(2);
     if (!['json', 'origin', 'timeout', ...allowed[command]].includes(name) || options.has(name)) fail('Unknown or repeated option.');
-    const value = ['json', 'mine', 'public', 'wait', 'confirm-public', 'listed', 'unlisted'].includes(name) ? true : args.shift();
+    const value = ['json', 'mine', 'public', 'wait', 'confirm-public', 'listed', 'unlisted', 'confirm-delete'].includes(name) ? true : args.shift();
     if (value === undefined || (typeof value === 'string' && (!value || value.startsWith('--')))) fail(`--${name} needs a value.`);
     options.set(name, value);
   }
@@ -79,6 +85,12 @@ try {
       origin, timeoutMs, apiKey: process.env.RELIQUARY_ORDERS_KEY ?? process.env.GENERATION_API_KEY,
     });
     if (!json) kind = `envs ${command.slice(5)}`;
+  } else if (command.startsWith('adapters ')) {
+    const action = command.slice(9);
+    output = await adaptersCommand(action, Object.fromEntries(options), {
+      origin, timeoutMs, apiKey: process.env.RELIQUARY_ORDERS_KEY || process.env.GENERATION_API_KEY || process.env.RELIQUARY_EVALUATIONS_KEY || process.env.EVALUATIONS_API_KEY,
+    });
+    if (!json) kind = `adapters ${action}`;
   } else if (command.startsWith('skills ')) {
     let selectedSkills = options.has('skill') ? OFFICIAL_SKILLS.filter(skill => skill.id === required('skill')) : OFFICIAL_SKILLS;
     if (!selectedSkills.length) fail('Unknown skill ID. Run reliqua skills list.');
@@ -172,6 +184,7 @@ try {
   }
   if (kind === 'instructions') process.stdout.write(output.instructions);
   else if (kind.startsWith('envs ')) process.stdout.write(renderEnvs(kind.slice(5), output));
+  else if (kind.startsWith('adapters ')) process.stdout.write(renderAdapters(kind.slice(9), output));
   else if (!json && kind === 'compute') {
     process.stdout.write('Provider observations · no booking or execution\n');
     process.stdout.write('Provider\tGPU\tGPUs/package\tUSD/package-hour\tObserved\n');

@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Generation API",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Compatibility baseline for existing customer generation and browser projection routes. Contracts do not guarantee live ordering or elastic capacity. Structural JSON Schema constraints complement runtime checks for exact identity/link resolution, monetary sums, uniqueness by identifier and qualification."
   },
   "servers": [
@@ -157,6 +157,9 @@
                   },
                   "fileEvaluationQuote": {
                     "$ref": "#/components/examples/fileEvaluationQuote"
+                  },
+                  "fileAdapterQuote": {
+                    "$ref": "#/components/examples/fileAdapterQuote"
                   }
                 }
               }
@@ -217,7 +220,25 @@
             }
           },
           "400": {
-            "description": "invalid_request, invalid_quote, unknown_offer, unknown_env, env_not_generatable, thinking_unavailable or greedy_unavailable",
+            "description": "invalid_request, invalid_quote, unknown_offer, unknown_env, env_not_generatable, grader_unknown, thinking_unavailable, greedy_unavailable, invalid_adapter, adapter_model_mismatch (the adapter runs on another model or revision) or adapter_unsupported (an adapter does not run on this request)",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Safe request reference.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "adapter_not_found, adapters_unavailable (adapters are not open) or file_not_found",
             "headers": {
               "X-Request-ID": {
                 "description": "Safe request reference.",
@@ -235,7 +256,7 @@
             }
           },
           "409": {
-            "description": "source_exhausted or pricing_unavailable",
+            "description": "source_exhausted, pricing_unavailable, adapter_not_ready (still uploading or validating) or adapter_refused",
             "headers": {
               "X-Request-ID": {
                 "description": "Safe request reference.",
@@ -253,7 +274,7 @@
             }
           },
           "422": {
-            "description": "model_private, model_not_found, model_unsupported, architecture_unsupported, context_too_long, model_too_large or exceeds_generation_deadline",
+            "description": "model_private, model_not_found, model_unsupported, architecture_unsupported, context_too_long, model_too_large, exceeds_generation_deadline or adapter_greedy_unsupported (an adapter needs a temperature above 0 and a top_k other than 1)",
             "headers": {
               "X-Request-ID": {
                 "description": "Safe request reference.",
@@ -602,7 +623,7 @@
             }
           },
           "404": {
-            "description": "not_found: quote missing or not owned",
+            "description": "not_found: quote missing or not owned; adapters_unavailable: adapters are not open",
             "headers": {
               "X-Request-ID": {
                 "description": "Safe request reference.",
@@ -620,7 +641,7 @@
             }
           },
           "409": {
-            "description": "orders_unavailable, idempotency_conflict, quote_used, order_limit or source_exhausted",
+            "description": "orders_unavailable, idempotency_conflict, quote_used, order_limit, source_exhausted or adapter_not_ready",
             "headers": {
               "X-Request-ID": {
                 "description": "Safe request reference.",
@@ -2485,6 +2506,11 @@
           },
           "sampling": {
             "$ref": "#/components/schemas/SamplingInput"
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same model and revision, from GET /api/v1/adapters. Absent: the base model alone. An adapter does not run on a subnet environment: the service answers 400 adapter_unsupported."
           }
         },
         "required": [
@@ -2648,6 +2674,14 @@
               },
               "sampling": {
                 "$ref": "#/components/schemas/Sampling"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "The adapter the completions come from. Absent or null: the base model alone."
               },
               "architecture": {
                 "type": "string",
@@ -3003,6 +3037,14 @@
               },
               "sampling": {
                 "$ref": "#/components/schemas/Sampling"
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "The adapter the completions come from. Absent or null: the base model alone."
               }
             },
             "required": [
@@ -3560,6 +3602,11 @@
           "grader": {
             "$ref": "#/components/schemas/FileGrader",
             "description": "Grade every completion against its line's top-level reference (a non-empty string of at most 4,096 characters): the order becomes an evaluation. Without a grader, lines that carry a reference are refused."
+          },
+          "adapter": {
+            "type": "string",
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "A `ready` adapter of this workspace on the same model and revision, from GET /api/v1/adapters. Absent: the base model alone."
           }
         },
         "required": [
@@ -3777,7 +3824,15 @@
             "description": "Present on evaluations only."
           },
           "grader": {
-            "$ref": "#/components/schemas/FileGrader"
+            "$ref": "#/components/schemas/GraderName"
+          },
+          "adapter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^adp-[0-9a-f-]{36}$",
+            "description": "The adapter the completions come from. Absent or null: the base model alone."
           },
           "capacity": {
             "$ref": "#/components/schemas/QuoteCapacity"
@@ -3874,6 +3929,14 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991
+              },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "The adapter the completions come from. Absent or null: the base model alone."
               },
               "purpose": {
                 "const": "eval",
@@ -3975,6 +4038,14 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "adapter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^adp-[0-9a-f-]{36}$",
+                "description": "The adapter the completions come from. Absent or null: the base model alone."
+              },
               "purpose": {
                 "const": "eval",
                 "description": "Present on evaluations only, with evaluation."
@@ -4018,9 +4089,18 @@
       "FileGrader": {
         "enum": [
           "boxed_math_v1",
-          "exact_match_v1"
+          "exact_match_v1",
+          "numeric_v1",
+          "choice_v1",
+          "json_match_v1"
         ],
-        "description": "Reference grader of an evaluation on a file. boxed_math_v1: the last \\boxed{} of the answer equals the reference by value. exact_match_v1: the answer equals the reference, surrounding whitespace removed. The answer is the completion after its reasoning block."
+        "description": "The graders an evaluation on a file can be quoted with; each reads the completion after its reasoning block. boxed_math_v1: the last \\boxed{} of the answer equals the reference by value. exact_match_v1: the answer equals the reference, surrounding whitespace removed. numeric_v1: the last boxed value, else the last number of the answer, is within the tolerance of the reference, a number such as 100 or 100 ± 5. choice_v1: the letter the answer chooses equals the reference, one letter. json_match_v1: the last json block of the answer, else the whole answer, equals the reference as JSON."
+      },
+      "GraderName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300,
+        "description": "The grader of a quote or an order: one of FileGrader, or a grader added since this contract was published."
       },
       "EvaluationMetrics": {
         "type": "object",
@@ -4340,7 +4420,7 @@
         "description": "An evaluation on a file. Status is pending while the order waits for grading, graded when it has a summary, or ungraded when the order ends without a grading report. Read the order status, deliveries and refunded_usd separately for its outcome. Complete is null until graded and false when samples are missing from the report. Summary.envs holds one entry named after the grader.",
         "properties": {
           "grader": {
-            "$ref": "#/components/schemas/FileGrader"
+            "$ref": "#/components/schemas/GraderName"
           },
           "status": {
             "enum": [
@@ -5086,6 +5166,67 @@
           ],
           "purpose": "eval",
           "grader": "boxed_math_v1",
+          "pricing": {
+            "mode": "any_model",
+            "verification": "draw",
+            "grading_fee_usd": 1
+          }
+        }
+      },
+      "fileAdapterQuoteInput": {
+        "summary": "An evaluation of an adapter on a file",
+        "value": {
+          "model": "Qwen/Qwen3-8B",
+          "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "input_file_id": "file-11111111-2222-4333-8444-555555555555",
+          "output_format": "openai_jsonl",
+          "grader": "numeric_v1",
+          "adapter": "adp-00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "fileAdapterQuote": {
+        "summary": "A quote for an adapter on a file",
+        "value": {
+          "object": "batch_quote",
+          "id": "22222222-3333-4444-8555-777777777777",
+          "price_usd": 2.925146,
+          "est_price_usd": 2.92508,
+          "est_tokens": 64,
+          "max_tokens": 128,
+          "eta_hours": 0.02,
+          "max_hours": 0.03,
+          "expires_at": "2026-11-10T11:43:30.000Z",
+          "model": "Qwen/Qwen3-8B",
+          "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+          "architecture": "Qwen3ForCausalLM",
+          "gpu_count": 1,
+          "prompt_count": 2,
+          "samples_per_prompt": 1,
+          "max_new_tokens": 64,
+          "thinking": false,
+          "sampling": {
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "top_k": 20,
+            "max_tokens": 64,
+            "seed": 7,
+            "n": 1
+          },
+          "verification": "draw",
+          "seed": 7,
+          "input_file_id": "file-11111111-2222-4333-8444-555555555555",
+          "output_format": "openai_jsonl",
+          "line_errors": 0,
+          "preview": [
+            {
+              "custom_id": "m1",
+              "prompt_tokens": 30,
+              "text": "<|im_start|>user\nWhat is 7 times 8? Put the final answer in \\boxed{}.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+            }
+          ],
+          "purpose": "eval",
+          "grader": "numeric_v1",
+          "adapter": "adp-00000000-0000-4000-8000-000000000001",
           "pricing": {
             "mode": "any_model",
             "verification": "draw",
