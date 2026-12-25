@@ -46,8 +46,8 @@ test('every published example validates against the schema of each operation tha
   }
 });
 
-test('contract versions and package exports stay as released in 0.16', () => {
-  assert.equal(contracts.generation.info.version, '0.5.0');
+test('contract versions and package exports stay as released in 0.17', () => {
+  assert.equal(contracts.generation.info.version, '0.6.0');
   assert.equal(contracts.evaluations.info.version, '0.4.0');
   assert.equal(contracts.openai.info.version, '0.2.0');
   assert.equal(pkg.exports['./openai-batch/openapi'], './contracts/openai-batch.openapi.json');

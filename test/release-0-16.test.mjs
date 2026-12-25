@@ -140,11 +140,14 @@ test('a batch quote and its order carry the adapter', async () => {
   assert.throws(() => parseFileQuoteInput({ ...input, adapter: null }));
 });
 
-test('a pinned quote takes the adapter the reference documents, a catalogue source does not', async () => {
+test('a pinned quote keeps the adapter for the service to refuse, a catalogue source does not take one', async () => {
   const input = { ...example('generation', 'pinnedQuoteInput'), adapter: ADAPTER };
   const quote = { ...example('generation', 'pinnedQuote'), adapter: ADAPTER };
   assert.deepEqual(parseGenerationQuoteInput(input), input);
-  for (const contract of ['generation', 'reference']) { valid(contract, 'PinnedQuoteInput', input); valid(contract, 'PinnedQuote', quote); }
+  valid('generation', 'PinnedQuoteInput', input);
+  // No adapter runs on a catalog environment (400 adapter_unsupported): the reference no longer offers the field.
+  invalid('reference', 'PinnedQuoteInput', input);
+  for (const contract of ['generation', 'reference']) valid(contract, 'PinnedQuote', quote);
   assertGenerationQuoteMatches(parseBatchQuote(quote), input);
   assert.throws(() => assertGenerationQuoteMatches(parseBatchQuote({ ...quote, adapter: OTHER }), input), /quoted configuration changed/);
   assert.throws(() => assertGenerationQuoteMatches(parseBatchQuote(example('generation', 'pinnedQuote')), input), /quoted configuration changed/);

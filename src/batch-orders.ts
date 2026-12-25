@@ -13,7 +13,8 @@ type BatchConfiguration = {
 };
 export type BatchQuoteInput =
   | (BatchConfiguration & ({ source: string } | { revision: string; env: string; sampling?: Partial<BatchSampling>; adapter?: string }))
-  | FileQuoteInput;
+  | FileQuoteInput
+  | CustomerEnvQuoteInput;
 export const BATCH_OUTPUT_FORMATS = ['parquet', 'openai_jsonl'] as const;
 export type BatchOutputFormat = (typeof BATCH_OUTPUT_FORMATS)[number];
 /** The graders a quote on a customer's file may name: each line then carries a `reference`. */
@@ -30,6 +31,26 @@ export type FileQuoteInput = {
   output_format?: BatchOutputFormat;
   /** Grade every completion against its line's `reference`: the order becomes an evaluation. */
   grader?: FileGrader;
+  /** A `ready` LoRA adapter of the workspace, trained on this model at this revision. */
+  adapter?: string;
+};
+/** A quote on the rows of a single-turn customer environment version: yours, or a public one. */
+export type CustomerEnvQuoteInput = {
+  model: string;
+  revision: string;
+  /** The version's id, `customer:<account>/<name>@<sha256>`, as the environment list or its registration gives it. */
+  env: string;
+  /** The first row to use (0 by default). The quote does not repeat it. */
+  prompt_start?: number;
+  /** Rows to use; every row from `prompt_start` by default. The quote always says how many. */
+  prompt_count?: number;
+  samples_per_prompt?: number;
+  max_new_tokens?: number;
+  sampling?: Partial<BatchSampling> & { min_p?: number };
+  seed?: number;
+  output_format?: BatchOutputFormat;
+  /** The same id as `env`: that version grades every completion, and the order becomes an evaluation. */
+  grader?: string;
   /** A `ready` LoRA adapter of the workspace, trained on this model at this revision. */
   adapter?: string;
 };
@@ -84,6 +105,12 @@ export type FileBatchQuote = {
   /** The adapter the completions come from; absent on the base model. */
   adapter?: string;
 };
+/** A quote on a customer environment's rows: a file quote that names the version instead of a file. */
+export type CustomerEnvBatchQuote = Omit<FileBatchQuote, 'input_file_id' | 'grader'> & {
+  env: string;
+  /** Present on evaluations only: the version itself, the same id as `env`. */
+  grader?: string;
+};
 type FileIdentity = {
   revision: string;
   input_file_id: string;
@@ -109,6 +136,11 @@ export type FileEvaluation = {
 /** A customer environment version id, as the platform lists and stores it. */
 export const CUSTOMER_ENV_ID = /^customer:[A-Za-z0-9-]{1,128}\/[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{64}$/;
 export const isCustomerEnvId = (v: unknown): v is string => typeof v === 'string' && CUSTOMER_ENV_ID.test(v);
+/**
+ * One of Reliquary's own environments, listed as a version (`customer:reliquary/<name>@<sha256>`). A batch on it is
+ * quoted like one on the catalog environment it stands for, and the answer gives that environment's catalog name.
+ */
+export const isCatalogVersionId = (v: unknown): v is string => isCustomerEnvId(v) && v.startsWith('customer:reliquary/');
 /** An evaluation on a customer environment version: graded by that version (`grader` is its id). */
 export type CustomerEnvEvaluation = Omit<FileEvaluation, 'grader'> & { grader: string };
 /** An order on a customer environment's rows: a file order that names the version instead of a file. */
@@ -124,7 +156,7 @@ type PinnedIdentity = {
   sampling: BatchSampling;
   adapter?: string;
 };
-export type BatchQuote = FileBatchQuote | (BatchConfiguration & {
+export type BatchQuote = FileBatchQuote | CustomerEnvBatchQuote | (BatchConfiguration & {
   object: 'batch_quote';
   id: string;
   price_usd: number;
@@ -347,12 +379,14 @@ export function parseFileEvaluation(value: unknown, by: 'file' | 'env' = 'file')
   };
 }
 // purpose "eval" names its grader on a quote and its evaluation on an order; "batch" is never sent.
-function fileQuoteEvaluation(v: Record<string, unknown>): Pick<FileBatchQuote, 'purpose' | 'grader'> {
+function fileQuoteEvaluation(v: Record<string, unknown>, by: 'file' | 'env'): Pick<FileBatchQuote, 'purpose' | 'grader'> {
   if (v['purpose'] === undefined || v['purpose'] === 'batch') {
     if (v['grader'] !== undefined && v['grader'] !== null) fail();
     return {};
   }
   if (v['purpose'] !== 'eval') fail();
+  // An environment's rows are graded by that environment, never by a file grader.
+  if (by === 'env' && v['grader'] !== v['env']) fail();
   return { purpose: 'eval', grader: grader(v['grader']) };
 }
 function fileOrderEvaluation(v: Record<string, unknown>): Pick<FileIdentity, 'purpose' | 'evaluation'>;
@@ -386,7 +420,9 @@ function preview(value: unknown): FilePreviewLine[] {
     };
   });
 }
-function parseFileQuote(value: Record<string, unknown>): FileBatchQuote {
+function parseFileQuote(value: Record<string, unknown>): FileBatchQuote;
+function parseFileQuote(value: Record<string, unknown>, by: 'env'): CustomerEnvBatchQuote;
+function parseFileQuote(value: Record<string, unknown>, by: 'file' | 'env' = 'file'): FileBatchQuote | CustomerEnvBatchQuote {
   if (
     value['object'] !== 'batch_quote' ||
     !id(value['id']) ||
@@ -405,9 +441,8 @@ function parseFileQuote(value: Record<string, unknown>): FileBatchQuote {
     Object.hasOwn(value, 'evaluation')
   )
     fail();
-  const identity = fileIdentity(value);
-  const { thinking, ...fields } = identity;
-  const evaluation = fileQuoteEvaluation(value);
+  const { thinking, ...fields } = by === 'env' ? fileIdentity(value, 'env') : fileIdentity(value);
+  const evaluation = fileQuoteEvaluation(value, by);
   if (evaluation.purpose === 'eval' && value['pricing']['grading_fee_usd'] === undefined) fail();
   return {
     ...fields,
@@ -430,6 +465,7 @@ function parseFileQuote(value: Record<string, unknown>): FileBatchQuote {
   };
 }
 export const isFileQuote = (quote: BatchQuote): quote is FileBatchQuote => 'input_file_id' in quote;
+export const isCustomerEnvQuote = (quote: BatchQuote): quote is CustomerEnvBatchQuote => 'env' in quote && isCustomerEnvId(quote.env);
 function identity(v: Record<string, unknown>): CatalogIdentity | PinnedIdentity {
   if (Object.hasOwn(v, 'source')) {
     if (
@@ -472,6 +508,7 @@ function identity(v: Record<string, unknown>): CatalogIdentity | PinnedIdentity 
 }
 export function parseBatchQuote(value: unknown): BatchQuote {
   if (record(value) && Object.hasOwn(value, 'input_file_id')) return parseFileQuote(value);
+  if (record(value) && isCustomerEnvId(value['env'])) return parseFileQuote(value, 'env');
   if (
     !record(value) ||
     value['object'] !== 'batch_quote' ||

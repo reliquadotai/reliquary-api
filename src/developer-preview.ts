@@ -78,12 +78,12 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "A catalogue read, the balance and one quote shown to your human, with no order placed.",
     "docs": "/docs/start/quickstart",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   {
     "id": "reliquary-batch",
     "title": "Run a batch",
-    "description": "Quote, order, track and download a batch of completions from a catalogue source, a pinned model or your own JSONL file.",
+    "description": "Quote, order, track and download a batch of completions from a catalogue source, a pinned model, an environment or your own JSONL file.",
     "prompt": "Run a batch of completions on an open model and bring me the files.",
     "category": "generation",
     "interfaces": [
@@ -159,6 +159,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       "reliquary_generation_quote",
       "reliquary_generation_pinned_quote",
       "reliquary_batch_quote",
+      "reliquary_environment_quote",
       "reliquary_generation_order",
       "reliquary_batch_order",
       "reliquary_generation_order_get",
@@ -168,8 +169,8 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "guidance": [
       "Read the models, the batch environments and `GET /api/v1/batches/catalog`. When `ordering` (catalogue sources) or `any_model_ordering` (pinned models and files) is `disabled`, tell your human and stop. The whole path works over plain HTTP with your key in `Authorization: Bearer $RELIQUARY_API_KEY`.",
-      "To use your own prompts, upload an OpenAI Batch JSONL file: declare it, send every part, then complete it. Skip this for a catalogue source or a pinned model.",
-      "Quote the run on `POST /api/v1/batches/quotes`: a catalogue source, a pinned model on an environment, or an uploaded file. To run your own LoRA adapter on a file, add the id of a `ready` one from `GET /api/v1/adapters` as `adapter`, with its `model` and `revision`. A quote reserves nothing and spends nothing.",
+      "To use your own prompts, upload an OpenAI Batch JSONL file: declare it, send every part, then complete it. Skip this for a catalogue source or an environment.",
+      "Quote the run on `POST /api/v1/batches/quotes`: a catalogue source, a pinned model on a catalogue environment, a pinned model on the rows of a `single_turn` `customer:` environment (its id as `env`), or an uploaded file. To run your own LoRA adapter on a file or on a `customer:` environment, add the id of a `ready` one from `GET /api/v1/adapters` as `adapter`, with its `model` and `revision`. A quote reserves nothing and spends nothing.",
       "Show your human the quote and its `expires_at`.",
       "Ask your human first: placing the order reserves the price from the balance. Place it with `POST /api/v1/batches` only after they approve the quote. Send `quote_id` and an `Idempotency-Key`.",
       "Track `GET /api/v1/batches/{batch_id}` until `status` is `delivered`, `cancelled` or `failed`. Poll sparingly: a batch can take hours.",
@@ -178,12 +179,12 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "An approved quote, one order, its final state and the delivered files.",
     "docs": "/docs/guides/batch",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   {
     "id": "reliquary-evaluations",
     "title": "Evaluate a model",
-    "description": "Score a pinned model, or your LoRA adapter on it, on a catalogue set or your own file, then track the order and download the report.",
+    "description": "Score a pinned model, or your LoRA adapter on it, on a catalogue set, your own file or environment, then track the order and download the report.",
     "prompt": "Evaluate this model checkpoint on a catalogue set and get me the report.",
     "category": "evaluation",
     "interfaces": [
@@ -287,23 +288,25 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       "reliquary_evaluation_cancel",
       "reliquary_batch_upload",
       "reliquary_batch_quote",
+      "reliquary_environment_quote",
       "reliquary_batch_order",
       "reliquary_generation_order_get"
     ],
     "guidance": [
-      "Read `GET /api/v1/evaluations/catalog` and the balance. Take each environment and `set_id` from the catalogue. The whole path works over plain HTTP with your key in `Authorization: Bearer $RELIQUARY_API_KEY`. The catalogue path needs the `evaluations:write` scope; your own file needs `orders:write`.",
-      "Catalogue set: quote with `POST /api/v1/evaluations/quotes`: the model repository, its full 40-character `revision`, one `envs` entry for each set and `max_new_tokens`. A branch name or short hash is refused. A quote spends nothing.",
+      "Read `GET /api/v1/evaluations/catalog` and the balance. Take each environment and `set_id` from the catalogue. The whole path works over plain HTTP with your key in `Authorization: Bearer $RELIQUARY_API_KEY`. The catalogue path needs the `evaluations:write` scope; the others need `orders:write`.",
+      "Catalogue set: quote with `POST /api/v1/evaluations/quotes`: the model repository, its full 40-character `revision`, one `envs` entry for each set and `max_new_tokens`. A quote spends nothing.",
       "Your own file: upload a JSONL file with a `reference` on each line (declare, send every part, complete), then quote it with `POST /api/v1/batches/quotes` and a `grader`: `boxed_math_v1`, `exact_match_v1`, `numeric_v1`, `choice_v1` or `json_match_v1`.",
-      "Your own LoRA adapter: add the id of a `ready` one from `GET /api/v1/adapters` as `adapter` to either quote, with its `model` and `revision`.",
+      "Your own `single_turn` environment: on the same route, give its id as `env` and `grader`.",
+      "Your own LoRA adapter: add the id of a `ready` one from `GET /api/v1/adapters` as `adapter` to any quote, with its `model` and `revision`.",
       "Show your human the quote and its `expires_at`.",
-      "Ask your human first: placing the order reserves the price from the balance. Only after they approve the quote, send its `quote_id` and an `Idempotency-Key` to `POST /api/v1/evaluations` (catalogue set, with a `client_ref`) or `POST /api/v1/batches` (your own file).",
-      "Track a catalogue evaluation at `GET /api/v1/evaluations/{evaluation_id}` until `status` is final. Track a file evaluation at `GET /api/v1/batches/{batch_id}` until `evaluation.status` is `graded` or `ungraded`. Poll sparingly: both can take hours.",
-      "Download the files the order names, never a name you built: `files` for a catalogue evaluation, the `evaluation` delivery of the batch for a file evaluation.",
-      "Ask your human first: cancel (`POST /api/v1/evaluations/{evaluation_id}/cancel`, or the batch cancel for a file evaluation) only when they ask you to. Rotating the webhook secret replaces the previous one, so ask before you do it."
+      "Ask your human first: placing the order reserves the price from the balance. Once they approve the quote, send its `quote_id` and an `Idempotency-Key` to `POST /api/v1/evaluations` (catalogue set, with a `client_ref`) or `POST /api/v1/batches` (the others).",
+      "Track a catalogue evaluation at `GET /api/v1/evaluations/{evaluation_id}` until `status` is final, the others at `GET /api/v1/batches/{batch_id}` until `evaluation.status` is `graded` or `ungraded`. Poll sparingly: it can take hours.",
+      "Download the files the order names, never a name you built: `files` for a catalogue evaluation, the `evaluation` delivery of the batch for the others.",
+      "Ask your human first: cancel (`POST /api/v1/evaluations/{evaluation_id}/cancel`, or the batch cancel for the others) only when they ask you to. Rotating the webhook secret replaces the previous one: ask first."
     ],
     "expectedResult": "An approved quote, one order, its final state, the report and its score.",
     "docs": "/docs/guides/evaluations",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   {
     "id": "reliquary-environments",
@@ -353,24 +356,39 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
       {
         "method": "DELETE",
         "path": "/api/v1/custom-environments/{env_id}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/batches/quotes"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/batches"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/batches/{batch_id}"
       }
     ],
     "mcpTools": [
-      "reliquary_environments"
+      "reliquary_environments",
+      "reliquary_environment_quote",
+      "reliquary_batch_order",
+      "reliquary_generation_order_get"
     ],
     "guidance": [
       "Browse `GET /api/v1/environments` (no key), filtered by `task` and `source`. The whole path works over plain HTTP with your key in `Authorization: Bearer $RELIQUARY_API_KEY`. Every `/api/v1/custom-environments` route needs the `orders:write` scope.",
       "Register a `.tar.gz` package with `POST /api/v1/custom-environments` (multipart: `name` and `file`). Send an `Idempotency-Key`. Registering and qualifying charge nothing.",
       "Follow the version with `GET /api/v1/custom-environments/{env_id}` (percent-encode the whole id in the path: it holds `:`, `/` and `@`) until its `status` is `qualified` or `refused`. Read `uses` for the tasks it can serve.",
       "If a route answers `404 not_available` or `403 orders_unavailable`, custom environments are closed to the account: tell your human and stop.",
-      "Order on a qualified version by giving its id, read from the response, to a batch, evaluation or RL quote. Never build an id by hand.",
+      "Order on a qualified version by giving its id, read from the response, to a quote. For a `single_turn` version, `POST /api/v1/batches/quotes` with the id as `env` runs a batch, and with the same id as `grader` too, an evaluation. Never build an id by hand.",
       "Ask your human first: the order on it reserves a price. Show the quote and place the order only after they approve it.",
       "Ask your human first: making a version public is final and lets any account order it. Do it with `PATCH` only when they ask you to.",
       "Ask your human first: disabling a version with `DELETE` is final. Do it only when they ask you to."
     ],
     "expectedResult": "A registered version, its qualification result and, when asked, a quote on it.",
     "docs": "/docs/guides/environments",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   {
     "id": "reliquary-rl",
@@ -451,7 +469,7 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "An approved quote, one order, its final state, its metrics and the downloaded adapter.",
     "docs": "/docs/guides/rl-training",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   {
     "id": "reliquary-track-and-pay",
@@ -550,13 +568,13 @@ export const OFFICIAL_SKILLS: readonly OfficialSkill[] = [
     ],
     "expectedResult": "The state of each order, its files, the balance and, when the balance is short, a request to your human.",
     "docs": "/docs/guides/track-orders",
-    "version": "0.16.0"
+    "version": "0.17.0"
   }
 ];
 
 export const DEVELOPER_PREVIEW = {
-  version: '0.16.0',
-  releaseManifest: '/releases/0.16.0.json',
+  version: '0.17.0',
+  releaseManifest: '/releases/0.17.0.json',
   cli: 'reliqua',
   executionEnabled: false,
   docsOrigin: 'https://app.reliqua.ai',

@@ -1,6 +1,6 @@
 # API contracts and clients
 
-Source candidate `@reliquary/api` 0.16.0 contains versioned batch (generation), evaluation and adapter contracts, runtime validators, TypeScript clients and bounded fetch transports. It is for customer integrations and the platform's existing browser transport. It does not provision capacity or enable services.
+Source candidate `@reliquary/api` 0.17.0 contains versioned batch (generation), evaluation and adapter contracts, runtime validators, TypeScript clients and bounded fetch transports. It is for customer integrations and the platform's existing browser transport. It does not provision capacity or enable services.
 
 Use the [public HTTP reference](https://app.reliqua.ai/docs/api-reference/overview) for current platform routes and access requirements. Use the [contract index](contracts/README.md) for this package's exact OpenAPI files, exports and coverage. The source is [MIT licensed](LICENSE). Install a reviewed source build or local tarball; the manifest retains `private: true` to prevent npm registry publication. Security reports use the private channels described in [SECURITY.md](SECURITY.md).
 
@@ -10,6 +10,7 @@ Use the [public HTTP reference](https://app.reliqua.ai/docs/api-reference/overvi
 | --- | --- |
 | Base URL, credentials, installed version and availability | [Connection and version boundaries](#connection-and-version-boundaries) |
 | Generate datasets from a catalogue or pinned model | [Generation](#generation) |
+| Generate or evaluate on an environment, yours or a public one | [Environment quotes](#environment-quotes) |
 | Generate or evaluate with a LoRA adapter of your workspace | [Adapters](#adapters) |
 | Inspect environments and submit a custom one | [CLI](#cli) |
 | Compare exact model checkpoints on frozen sets | [Pinned checkpoint evaluations](#pinned-checkpoint-evaluations) |
@@ -26,10 +27,10 @@ npm test
 npm pack
 ```
 
-This produces `reliquary-api-0.16.0.tgz`. Record and verify its checksum when handing off the reviewed artifact. Install that local tarball for the CLI:
+This produces `reliquary-api-0.17.0.tgz`. Record and verify its checksum when handing off the reviewed artifact. Install that local tarball for the CLI:
 
 ```sh
-npm install --global ./reliquary-api-0.16.0.tgz
+npm install --global ./reliquary-api-0.17.0.tgz
 reliqua doctor
 reliqua compute list --gpu H200 --limit 20 --json
 reliqua inventory --json
@@ -50,7 +51,7 @@ Public reads use the existing APIs without sending credentials. `createPublicCli
 
 Use `--json` for machine output. Errors are structured JSON on stderr with safe request diagnostics. Exit codes are 0 for a successful read (including empty/unavailable catalogs), 1 for a failed command/request and 2 for invalid arguments. `--origin`/`RELIQUARY_API_URL` support HTTPS origins and loopback HTTP; `--timeout` is a bounded request deadline in milliseconds. Skill installation is repeatable and refuses to overwrite local edits or symlink destinations. Remove the chosen skill folders separately; `npm uninstall --global @reliquary/api` removes the client.
 
-This 0.16.0 source candidate ships matching bundled instructions; repository visibility, hosted release manifests and registry publication remain separate release decisions. Existing 0.7 hosted artifacts remain a separate immutable release. Reconnect a host only when explicitly adopting the reviewed candidate.
+This 0.17.0 source candidate ships matching bundled instructions; repository visibility, hosted release manifests and registry publication remain separate release decisions. Existing 0.7 hosted artifacts remain a separate immutable release. Reconnect a host only when explicitly adopting the reviewed candidate.
 
 ## Connection and version boundaries
 
@@ -71,11 +72,13 @@ The package version, each wire protocol and the artifact installed by a consumer
 
 | Package / consumer | Covered contract artifacts | Meaning |
 | --- | --- | --- |
-| This source package, `0.16.0` | Generation `0.5.0`, evaluations `0.4.0`, adapters `0.1.0`, jobs `0.2.0` (internal subpath), OpenAI-compatible Batch `0.2.0` | Defines the exports and helpers described here; it is not evidence of a deployed service or consumer upgrade. |
+| This source package, `0.17.0` | Generation `0.6.0`, evaluations `0.4.0`, adapters `0.1.0`, jobs `0.2.0` (internal subpath), OpenAI-compatible Batch `0.2.0` | Defines the exports and helpers described here; it is not evidence of a deployed service or consumer upgrade. |
 | Older platform pin `vendor/api-client-0.2.2.tgz` | Generation and jobs exports | A consumer retaining this pin does not acquire the newer evaluation exports by reading this README. |
 | A reviewed consumer artifact | Inspect its manifest, lockfile, version and integrity | Upgrade explicitly; never replace a tarball under an unchanged version or assume source `main` is installed. |
 
-For SDK use, copy the reviewed `reliquary-api-0.16.0.tgz` into the consuming project as `vendor/api-client-0.16.0.tgz`, then run `npm install --save-exact ./vendor/api-client-0.16.0.tgz` there. Keep its manifest and lockfile together so the version and integrity pin agree. No public registry is required. The clients, CLI and examples require Node.js 22 or later. The checkpoint helper retains up to 24 fixed-set requests under one aggregate approval and polls pending orders every 30 seconds; verified reports use digest-pinned sidecars.
+For SDK use, copy the reviewed `reliquary-api-0.17.0.tgz` into the consuming project as `vendor/api-client-0.17.0.tgz`, then run `npm install --save-exact ./vendor/api-client-0.17.0.tgz` there. Keep its manifest and lockfile together so the version and integrity pin agree. No public registry is required. The clients, CLI and examples require Node.js 22 or later. The checkpoint helper retains up to 24 fixed-set requests under one aggregate approval and polls pending orders every 30 seconds; verified reports use digest-pinned sidecars.
+
+Release 0.17.0 quotes a batch on a customer environment version, and an evaluation graded by that version (generation contract 0.6.0, see [Environment quotes](#environment-quotes)). A quote then takes a third form: it names `env` and no `input_file_id`, and `isCustomerEnvQuote` tells it from the others. A pinned quote also accepts the ids under which the environment list gives Reliquary's own environments, `customer:reliquary/<name>@<sha256>`.
 
 Release 0.16.0 reads an order whatever its grader: a quote asks for one of the five graders of `FILE_GRADERS`, and a grader the service adds later is shown under its own name instead of failing the whole list of orders. It adds the workspace's LoRA adapters (`createAdapterClient`, `reliqua adapters`, [adapters contract 0.1.0](contracts/adapters.openapi.json)) and `adapter` on batch and evaluation quotes and orders (generation contract 0.5.0, evaluations contract 0.4.0). In TypeScript, `grader` on a quote or an order is now `GraderName`, any text, and no longer the closed list `FileGrader`.
 
@@ -123,7 +126,7 @@ const quote = await generation.quote({
 console.log({ quoteId: quote.id, priceUsd: quote.price_usd, expiresAt: quote.expires_at });
 ```
 
-Replace the two identifiers with reviewed listed values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`; see the [generation schema examples](contracts/generation.openapi.json).
+Replace the two identifiers with reviewed listed values. A quote does not create an order or reserve credit. Pinned-model requests instead use an exact `model` repository, 40-character `revision` and `env`: a catalogue environment by its name, or by the `customer:reliquary/<name>@<sha256>` id the list gives it, in which case the quote shows its catalogue name. See the [generation schema examples](contracts/generation.openapi.json).
 
 The client provides `catalog`, `quote`, `create`, `orders`, `detail`, `cancel` and `downloadPath`. Public catalogue, model and environment reads need no key. An approved account reviews the quote's configuration, price and expiry before explicitly calling `create(quoteId, originalRequestKey)`. Preserve that quote and its 16–80 character `Idempotency-Key` if the result is ambiguous. The transport never retries mutations automatically. Cancellation can remain asynchronous; read the resulting order state.
 
@@ -187,6 +190,25 @@ const order = await generation.create(quote.id, 'stable-request-key-0002');
 
 Customers that prefer the official OpenAI SDK send the same file to the platform's OpenAI-compatible routes (`base_url` `https://app.reliqua.ai/api/openai/v1`, same `orders:write` key); `metadata.reliquary_grader` makes such a batch an evaluation. [openai-batch.openapi.json](contracts/openai-batch.openapi.json) describes those routes; they quote and order in one call. Review a native quote first, set `metadata.max_price_usd` to the approved ceiling, and send a stable `Idempotency-Key` with the OpenAI SDK request and any retry.
 
+### Environment quotes
+
+A `single_turn` environment version (`customer:<account>/<name>@<sha256>`), yours or a public one, is quoted on its own rows. Take the id from `reliqua envs list` or from its registration, once its `status` is `qualified`:
+
+```ts
+const env = 'customer:ACCOUNT/my-env@SHA256';
+const quote = await generation.quote({
+  model: 'org/name', revision: 'FULL_40_HEX_COMMIT', env,
+  prompt_start: 0, prompt_count: 100, samples_per_prompt: 4, max_new_tokens: 2048,
+  sampling: { temperature: 0.7 },
+});
+// The version's own code scores every sample: name it as the grader too.
+const evaluation = await generation.quote({ model: 'org/name', revision: 'FULL_40_HEX_COMMIT', env, grader: env });
+```
+
+Only `model`, `revision` and `env` are required. Left out, `prompt_count` takes every row from `prompt_start`, and the service applies its defaults: one sample per prompt, 4,096 new tokens, temperature 0.6, `top_p` 0.95, `top_k` 20 and `parquet`. `seed`, `output_format`, `sampling.min_p` and `adapter` are optional too. Review `prompt_count`, `preview` and the price: the quote says how many rows it covers, not which one is first. It is then ordered, followed and downloaded like a quote on a file; an evaluation gives its score in `evaluation`, under the version's id.
+
+The service refuses a version that is neither yours nor public (`environment_not_found`), one that is not qualified (`environment_not_qualified`) or not for this task (`environment_use_not_qualified`), and an evaluation on an imported version whose reference solutions were not graded (`environment_solver_unverified`). An `agentic` version takes no batch (`environment_use_not_available`); its evaluation goes through `POST /api/v1/evaluations/quotes`, which this client does not cover for customer environments.
+
 ### Adapters
 
 A LoRA adapter comes from a LoRA RL order of your workspace, or from an upload (over HTTP, see the [adapters guide](https://app.reliqua.ai/docs/guides/adapters)). Read your adapters, then name a `ready` one in a quote:
@@ -204,7 +226,7 @@ const quote = await generation.quote({
 });
 ```
 
-`adapter` goes on a batch quote on a file and on an evaluation quote in subnet mode, and comes back on the quote and the order. The client refuses a quote that answers for another adapter, or for the base alone. An order without `adapter` ran on the base alone. `get(id)` reads one adapter: `uploading`, `validating`, `ready`, or `refused` with its `reason`; read it again once a minute at most while it is not ready. `delete(id)` abandons an upload that is not finished; any other adapter answers `409 invalid_state` and stays.
+`adapter` goes on a batch quote on a file or on an environment version, and on an evaluation quote in subnet mode, and comes back on the quote and the order. The client refuses a quote that answers for another adapter, or for the base alone. An order without `adapter` ran on the base alone. `get(id)` reads one adapter: `uploading`, `validating`, `ready`, or `refused` with its `reason`; read it again once a minute at most while it is not ready. `delete(id)` abandons an upload that is not finished; any other adapter answers `409 invalid_state` and stays.
 
 | Status | Code | What to do |
 | --- | --- | --- |
@@ -239,7 +261,7 @@ reliqua envs publish --env 'customer:ACCOUNT/my-env@SHA256' --confirm-public   #
 reliqua envs listing --env 'customer:ACCOUNT/my-env@SHA256' --unlisted
 ```
 
-`submit` uploads the archive once; the same bytes again answer the existing version. At most 3 versions per account qualify at once (`qualification_limit`); the API's refusal code and message are printed as is. A version is ordered by its id (`customer:<account>/<name>@<sha256>`) once `status` says `qualified` with the product in its uses. A public version's license comes from its package (`[tool.reliquary] license`).
+`submit` uploads the archive once; the same bytes again answer the existing version. At most 3 versions per account qualify at once (`qualification_limit`); the API's refusal code and message are printed as is. A version is ordered by its id (`customer:<account>/<name>@<sha256>`) once `status` says `qualified` with the product in its uses (see [Environment quotes](#environment-quotes)). A public version's license comes from its package (`[tool.reliquary] license`).
 
 ### Your adapters
 
@@ -471,6 +493,8 @@ publication acknowledgements retain the exact pending object; the bridge
 compares the previous object and rereads the dedicated summary before marking
 publication verified. One journal per dedicated run is required; this does not
 provide a distributed compare-and-swap service.
+
+Release 0.17.0 adds the environment quotes described above; the batch, evaluation and environment skills name them.
 
 Release 0.16.0 adds the graders and the adapters described above; the three workflow skills that use them name both.
 
